@@ -1,0 +1,263 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      build_infra:
+        description: "Собрать и запушить базовые образы (db, redis, nginx)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  ORG: bigshishkalove
+  REDOCLY_VERSION: 1.34.5
+  GOOSE_VERSION: v3.24.1
+
+jobs:
+  lint:
+    name: Go Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.13.2
+          working-directory: backend
+          args: --config=./.golangci.yml --timeout=5m
+
+  validate-openapi:
+    name: OpenAPI Lint & Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Lint & bundle OpenAPI
+        working-directory: backend/api
+        run: |
+          mkdir -p generated
+          npx --yes @redocly/cli@${{ env.REDOCLY_VERSION }} lint openapi-v1.yaml --config redocly.yaml
+          npx --yes @redocly/cli@${{ env.REDOCLY_VERSION }} bundle openapi-v1.yaml -o generated/openapi-v1.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: backend/api/generated/openapi-v1.json
+          retention-days: 7
+
+  test:
+    name: Go Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Run unit tests
+        working-directory: backend
+        run: go test -race -cover -v ./internal/... ./pkg/...
+
+  test-migrations:
+    name: Test DB Migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: subtrack
+          POSTGRES_USER: subtrack
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U subtrack -d subtrack"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://subtrack:ci-password@127.0.0.1:5432/subtrack?sslmode=disable
+      GOOSE_MIGRATION_DIR: backend/db/migrations
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Install goose
+        run: go install github.com/pressly/goose/v3/cmd/goose@${{ env.GOOSE_VERSION }}
+
+      - name: Run migrations (up -> reset -> up)
+        run: |
+          goose up
+          goose status
+          goose reset
+          goose up
+          goose status
+
+  frontend-build:
+    name: Frontend Build Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install & build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  infra-changes:
+    name: Detect Infra Changes
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    outputs:
+      any_changed: ${{ steps.filter.outputs.changes != '[]' }}
+      db: ${{ steps.filter.outputs.db }}
+      redis: ${{ steps.filter.outputs.redis }}
+      nginx: ${{ steps.filter.outputs.nginx }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            db:
+              - 'deployments/db/**'
+            redis:
+              - 'deployments/redis/**'
+            nginx:
+              - 'deployments/prod/nginx/**'
+
+  build-infra-images:
+    name: Build Infra (${{ matrix.name }})
+    needs: [infra-changes]
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/') || needs.infra-changes.outputs.any_changed == 'true')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.build_infra)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: db
+            context: .
+            dockerfile: deployments/db/Dockerfile
+          - name: redis
+            context: .
+            dockerfile: deployments/redis/Dockerfile
+          - name: nginx
+            context: deployments/prod/nginx
+            dockerfile: deployments/prod/nginx/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        if: startsWith(github.ref, 'refs/tags/') || needs.infra-changes.outputs[matrix.name] == 'true' || (github.event_name == 'workflow_dispatch' && inputs.build_infra)
+
+      - uses: docker/setup-buildx-action@v3
+        if: startsWith(github.ref, 'refs/tags/') || needs.infra-changes.outputs[matrix.name] == 'true' || (github.event_name == 'workflow_dispatch' && inputs.build_infra)
+
+      - uses: docker/login-action@v3
+        if: startsWith(github.ref, 'refs/tags/') || needs.infra-changes.outputs[matrix.name] == 'true' || (github.event_name == 'workflow_dispatch' && inputs.build_infra)
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        if: startsWith(github.ref, 'refs/tags/') || needs.infra-changes.outputs[matrix.name] == 'true' || (github.event_name == 'workflow_dispatch' && inputs.build_infra)
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.ORG }}/subtrack/${{ matrix.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+
+      - uses: docker/build-push-action@v6
+        if: startsWith(github.ref, 'refs/tags/') || needs.infra-changes.outputs[matrix.name] == 'true' || (github.event_name == 'workflow_dispatch' && inputs.build_infra)
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=infra-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=infra-${{ matrix.name }}
+
+  build-and-push:
+    name: Build & Push (${{ matrix.name }})
+    needs: [lint, validate-openapi, test, test-migrations, frontend-build]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            dockerfile: deployments/backend/Dockerfile
+          - name: frontend
+            dockerfile: deployments/frontend/Dockerfile
+          - name: migrations
+            dockerfile: deployments/migrations/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        if: matrix.name == 'backend'
+        with:
+          name: openapi-spec
+          path: backend/api/generated
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.ORG }}/subtrack/${{ matrix.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha,prefix=sha-
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=app-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=app-${{ matrix.name }}
