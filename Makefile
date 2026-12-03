@@ -11,7 +11,7 @@ DOCKER_COMPOSE  := docker compose
 ENV_FILE        := .env
 DEV_COMPOSE     := deployments/dev/docker-compose.yml
 PROD_COMPOSE    := deployments/prod/docker-compose.yml
-MIGRATIONS_DIR  := $(CURDIR)/db/migrations
+MIGRATIONS_DIR  := $(CURDIR)/backend/db/migrations
 REDOCLY_VERSION := 1.34.5
 
 # Проверяем доступность docker compose (для целей, не связанных с Docker, это не критично)
