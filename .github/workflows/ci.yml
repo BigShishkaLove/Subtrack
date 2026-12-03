@@ -22,7 +22,6 @@ env:
   ORG: bigshishkalove
   REDOCLY_VERSION: 1.34.5
   GOOSE_VERSION: v3.24.1
-  GOLANGCI_LINT_VERSION: v2.13.2
 
 jobs:
   lint:
@@ -36,11 +35,12 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
-      - uses: golangci/golangci-lint-action@v7
-        with:
-          version: ${{ env.GOLANGCI_LINT_VERSION }}
-          working-directory: backend
-          args: --config=.golangci.yml ./...
+      - name: Install & Run golangci-lint
+        working-directory: backend
+        run: |
+          export GOBIN=$(go env GOPATH)/bin
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
+          golangci-lint run --config=.golangci.yml ./...
 
   validate-openapi:
     name: OpenAPI Lint & Bundle
