@@ -1,0 +1,31 @@
+get:
+  tags: [Списания]
+  summary: Двенадцать месячных сумм в рублях по календарю списаний
+  security:
+    - session: []
+  parameters:
+    - name: year
+      in: query
+      schema:
+        type: integer
+        minimum: 1900
+        maximum: 2200
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              type: number
+            minItems: 12
+            maxItems: 12
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

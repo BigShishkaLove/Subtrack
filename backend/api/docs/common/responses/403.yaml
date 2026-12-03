@@ -1,0 +1,5 @@
+description: Недостаточно прав или неверный текущий пароль
+content:
+  application/json:
+    schema:
+      $ref: "../schemas/error.yaml"

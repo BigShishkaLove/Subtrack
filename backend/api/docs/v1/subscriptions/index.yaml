@@ -1,0 +1,44 @@
+get:
+  tags: [Подписки]
+  summary: Список подписок
+  security:
+    - session: []
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "./schemas/subscription.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"
+post:
+  tags: [Подписки]
+  summary: Добавить подписку
+  security:
+    - session: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "./schemas/subscription.yaml"
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas/subscription.yaml"
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

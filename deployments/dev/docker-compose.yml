@@ -1,0 +1,119 @@
+name: subtrack-dev
+
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: deployments/backend/Dockerfile
+    container_name: subtrack-dev-backend
+    env_file:
+      - ../../.env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      REDIS_ADDR: redis:6379
+      COOKIE_SECURE: "false"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - subtrack
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deployments/frontend/Dockerfile
+    container_name: subtrack-dev-frontend
+    restart: unless-stopped
+    networks:
+      - subtrack
+
+  nginx:
+    build:
+      context: ./nginx
+    container_name: subtrack-dev-nginx
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf:/etc/nginx/sites-enabled:ro
+      - ./nginx/parts:/etc/nginx/parts:ro
+    networks:
+      - subtrack
+
+  db:
+    build:
+      context: ../..
+      dockerfile: deployments/db/Dockerfile
+    container_name: subtrack-dev-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-subtrack}
+      POSTGRES_USER: ${DB_USERNAME:-subtrack}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${DB_EXPOSE_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-subtrack} -d ${DB_NAME:-subtrack}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - subtrack
+
+  migrations:
+    build:
+      context: ../..
+      dockerfile: deployments/migrations/Dockerfile
+    container_name: subtrack-dev-migrations
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://${DB_USERNAME:-subtrack}:${DB_PASSWORD}@db:5432/${DB_NAME:-subtrack}?sslmode=disable
+    networks:
+      - subtrack
+
+  redis:
+    build:
+      context: ../..
+      dockerfile: deployments/redis/Dockerfile
+    container_name: subtrack-dev-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_EXPOSE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - subtrack
+
+volumes:
+  postgres_data:
+
+networks:
+  subtrack:
+    driver: bridge

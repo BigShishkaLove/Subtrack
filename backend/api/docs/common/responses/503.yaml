@@ -1,0 +1,5 @@
+description: Зависимый сервис недоступен
+content:
+  application/json:
+    schema:
+      $ref: "../schemas/error.yaml"

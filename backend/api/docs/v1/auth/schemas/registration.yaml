@@ -1,0 +1,11 @@
+allOf:
+  - $ref: "./credentials.yaml"
+  - type: object
+    required: [name, email]
+    properties:
+      name:
+        type: string
+        maxLength: 80
+      email:
+        type: string
+        format: email

@@ -1,0 +1,51 @@
+parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: integer
+      minimum: 1
+put:
+  tags: [Подписки]
+  summary: Изменить подписку
+  security:
+    - session: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "./schemas/subscription.yaml"
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas/subscription.yaml"
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "404":
+      $ref: "../../common/responses/404.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"
+delete:
+  tags: [Подписки]
+  summary: Удалить подписку
+  security:
+    - session: []
+  responses:
+    "204":
+      description: Успешно
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "404":
+      $ref: "../../common/responses/404.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

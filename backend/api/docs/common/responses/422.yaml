@@ -1,0 +1,5 @@
+description: Ошибка валидации полей
+content:
+  application/json:
+    schema:
+      $ref: "../schemas/error.yaml"

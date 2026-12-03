@@ -1,3 +1,21 @@
+# Env
 .env
+
+# Ide
+.idea/
+.vscode
+
+# Frontend
 node_modules/
 frontend/dist/
+
+# Go
+bin/
+backend/vendor/
+*.exe
+*.test
+*.out
+coverage.out
+
+# Prod certs
+deployments/prod/nginx/certs/
