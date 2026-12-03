@@ -4,3 +4,6 @@
 .env
 .openai
 dist
+bin
+docs
+deployments/*/nginx/certs

@@ -1,0 +1,35 @@
+# Prod. Хост задаётся переменной SERVER_NAME (по умолчанию "_" — любой хост).
+# Когда будет домен: SERVER_NAME=example.com в .env, затем `make prod-up`.
+# Для HTTPS см. docs/deployment.md (раздел «HTTPS»).
+server {
+    listen 80 default_server;
+    server_name ${SERVER_NAME};
+
+    include /etc/nginx/parts/ddos_protection.conf;
+    include /etc/nginx/parts/security_headers.conf;
+
+    # Вход и регистрация: жёсткий лимит
+    location ~ ^/api/(login|register)$ {
+        limit_req zone=auth_limit burst=5 nodelay;
+        include /etc/nginx/parts/proxy_backend.conf;
+    }
+
+    location = /api/openapi.yaml {
+        include /etc/nginx/parts/proxy_frontend.conf;
+    }
+
+    location /api/ {
+        limit_req zone=api_limit burst=30 nodelay;
+        include /etc/nginx/parts/proxy_backend.conf;
+    }
+
+    location / {
+        include /etc/nginx/parts/proxy_frontend.conf;
+    }
+
+    location ~ /\. {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+}

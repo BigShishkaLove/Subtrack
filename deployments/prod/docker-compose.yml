@@ -1,0 +1,124 @@
+name: subtrack-prod
+
+services:
+  backend:
+    image: ${IMAGE_REGISTRY:-}subtrack-backend:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deployments/backend/Dockerfile
+    container_name: subtrack-prod-backend
+    env_file:
+      - ../../.env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      REDIS_ADDR: redis:6379
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: always
+    networks:
+      - subtrack
+
+  frontend:
+    image: ${IMAGE_REGISTRY:-}subtrack-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deployments/frontend/Dockerfile
+    container_name: subtrack-prod-frontend
+    restart: always
+    networks:
+      - subtrack
+
+  nginx:
+    image: ${IMAGE_REGISTRY:-}subtrack-nginx:${IMAGE_TAG:-latest}
+    build:
+      context: ./nginx
+    container_name: subtrack-prod-nginx
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    environment:
+      TZ: ${TZ:-UTC}
+      SERVER_NAME: ${SERVER_NAME:-_}
+    ports:
+      - "${NGINX_PORT:-80}:80"
+      # - "443:443"   # включить вместе с HTTPS-конфигом, см. docs/deployment.md
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/parts:/etc/nginx/parts:ro
+      # - ./nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - subtrack
+
+  db:
+    image: ${IMAGE_REGISTRY:-}subtrack-db:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deployments/db/Dockerfile
+    container_name: subtrack-prod-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME:-subtrack}
+      POSTGRES_USER: ${DB_USERNAME:-subtrack}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-subtrack} -d ${DB_NAME:-subtrack}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - subtrack
+
+  migrations:
+    image: ${IMAGE_REGISTRY:-}subtrack-migrations:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deployments/migrations/Dockerfile
+    container_name: subtrack-prod-migrations
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://${DB_USERNAME:-subtrack}:${DB_PASSWORD}@db:5432/${DB_NAME:-subtrack}?sslmode=disable
+    networks:
+      - subtrack
+
+  redis:
+    image: ${IMAGE_REGISTRY:-}subtrack-redis:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deployments/redis/Dockerfile
+    container_name: subtrack-prod-redis
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - subtrack
+
+volumes:
+  postgres_data:
+
+networks:
+  subtrack:
+    driver: bridge
