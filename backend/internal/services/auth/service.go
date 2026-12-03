@@ -5,13 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
-
-	"golang.org/x/crypto/bcrypt"
-
 	"subtrack/internal/domain"
 	"subtrack/pkg/token"
 	"subtrack/pkg/validate"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -42,7 +41,6 @@ type Service struct {
 }
 
 func NewService(repo Repository, limiter RateLimiter, ttlDays int) (*Service, error) {
-	// Фиктивный хеш выравнивает время ответа для несуществующих логинов.
 	dummy, err := bcrypt.GenerateFromPassword([]byte(unavailable), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, fmt.Errorf("init dummy hash: %w", err)
@@ -55,15 +53,23 @@ func (s *Service) Register(ctx context.Context, ip string, in domain.Registratio
 	in.Name = strings.TrimSpace(in.Name)
 	in.Email = strings.TrimSpace(in.Email)
 
-	if !validate.Login(in.Login) || validate.PasswordTooLong(in.Password) {
-		return domain.Session{}, domain.Invalid("Проверьте логин и пароль")
+	if !validate.Login(in.Login) {
+		return domain.Session{}, domain.NewFieldError("login", "От 3 до 80 допустимых символов")
+	}
+	if validate.PasswordTooLong(in.Password) {
+		return domain.Session{}, domain.NewFieldError("password", "Пароль должен содержать до 72 байт")
 	}
 	key, err := s.throttle(ctx, in.Login, ip)
 	if err != nil {
 		return domain.Session{}, err
 	}
-	if !validate.Password(in.Password) || in.Name == "" || len([]rune(in.Name)) > maxNameRunes || !validate.Email(in.Email) {
-		return domain.Session{}, domain.Invalid("Укажите имя, почту и пароль от 8 символов (до 72 байт)")
+	switch {
+	case in.Name == "" || len([]rune(in.Name)) > maxNameRunes:
+		return domain.Session{}, domain.NewFieldError("name", "Укажите имя (до 80 символов)")
+	case !validate.Email(in.Email):
+		return domain.Session{}, domain.NewFieldError("email", "Некорректный адрес почты")
+	case !validate.Password(in.Password):
+		return domain.Session{}, domain.NewFieldError("password", "Пароль должен содержать от 8 символов и до 72 байт")
 	}
 
 	raw, hash, err := token.New()
@@ -86,8 +92,11 @@ func (s *Service) Register(ctx context.Context, ip string, in domain.Registratio
 func (s *Service) Login(ctx context.Context, ip string, in domain.Credentials) (domain.Session, error) {
 	in.Login = strings.ToLower(strings.TrimSpace(in.Login))
 
-	if !validate.Login(in.Login) || validate.PasswordTooLong(in.Password) {
-		return domain.Session{}, domain.Invalid("Проверьте логин и пароль")
+	if !validate.Login(in.Login) {
+		return domain.Session{}, domain.NewFieldError("login", "От 3 до 80 допустимых символов")
+	}
+	if validate.PasswordTooLong(in.Password) {
+		return domain.Session{}, domain.NewFieldError("password", "Пароль должен содержать до 72 байт")
 	}
 	key, err := s.throttle(ctx, in.Login, ip)
 	if err != nil {
@@ -102,13 +111,13 @@ func (s *Service) Login(ctx context.Context, ip string, in domain.Credentials) (
 	id, passHash, err := s.repo.PasswordByLogin(ctx, in.Login)
 	if errors.Is(err, domain.ErrNotFound) {
 		_ = bcrypt.CompareHashAndPassword(s.dummyHash, []byte(in.Password))
-		return domain.Session{}, domain.Unauthorized("Неверный логин или пароль")
+		return domain.Session{}, domain.ErrInvalidCredentials
 	}
 	if err != nil {
 		return domain.Session{}, err
 	}
 	if bcrypt.CompareHashAndPassword([]byte(passHash), []byte(in.Password)) != nil {
-		return domain.Session{}, domain.Unauthorized("Неверный логин или пароль")
+		return domain.Session{}, domain.ErrInvalidCredentials
 	}
 
 	rotated, err := s.repo.RotateToken(ctx, id, passHash, hash, s.ttlDays)
@@ -116,18 +125,17 @@ func (s *Service) Login(ctx context.Context, ip string, in domain.Credentials) (
 		return domain.Session{}, err
 	}
 	if !rotated {
-		return domain.Session{}, domain.Conflict("Повторите вход")
+		return domain.Session{}, domain.ErrConflict
 	}
 
 	_ = s.limiter.Reset(ctx, key)
 	return domain.Session{UserID: id, Token: raw}, nil
 }
 
-// Authenticate возвращает владельца действующей сессии по токену из cookie.
 func (s *Service) Authenticate(ctx context.Context, raw string) (int64, error) {
 	id, err := s.repo.IDByToken(ctx, token.Hash(raw))
 	if errors.Is(err, domain.ErrNotFound) {
-		return 0, domain.Unauthorized("Сессия истекла")
+		return 0, domain.ErrSessionExpired
 	}
 	return id, err
 }
@@ -136,16 +144,15 @@ func (s *Service) Logout(ctx context.Context, userID int64, raw string) error {
 	return s.repo.ClearToken(ctx, userID, token.Hash(raw))
 }
 
-// throttle ограничивает частоту попыток входа по паре «логин + IP».
 func (s *Service) throttle(ctx context.Context, login, ip string) (string, error) {
 	key := "auth:" + token.Hash(login) + ":" + ip
 
 	n, err := s.limiter.Hit(ctx, key, attemptWindow)
 	if err != nil {
-		return "", domain.Unavailable("Сервис входа временно недоступен").WithCause(err)
+		return "", fmt.Errorf("%w: %w", domain.ErrUnavailable, err)
 	}
 	if n > maxAttempts {
-		return "", domain.TooManyRequests("Слишком много попыток. Попробуйте через 5 минут")
+		return "", domain.ErrTooManyRequests
 	}
 	return key, nil
 }

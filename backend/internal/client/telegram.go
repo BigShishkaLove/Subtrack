@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-
 	"subtrack/internal/config"
 	"subtrack/internal/domain"
 )

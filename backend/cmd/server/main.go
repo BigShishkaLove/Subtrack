@@ -7,11 +7,10 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
-	"syscall"
-
 	"subtrack/internal/app"
 	"subtrack/internal/config"
 	"subtrack/internal/logger"
+	"syscall"
 )
 
 func main() {

@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: Subtrack API
+  version: 1.0.0
+  description: Учёт подписок в рублях. Даты в формате YYYY-MM-DD. Сессия передаётся в HttpOnly cookie.
+
+servers:
+  - url: /api
+
+tags:
+  - name: Система
+  - name: Авторизация
+  - name: Профиль
+  - name: Каталог
+  - name: Подписки
+  - name: Списания
+
+paths:
+  /v1/health:
+    $ref: "./docs/v1/health/get.yaml"
+
+  /v1/register:
+    $ref: "./docs/v1/auth/register.yaml"
+  /v1/login:
+    $ref: "./docs/v1/auth/login.yaml"
+  /v1/logout:
+    $ref: "./docs/v1/auth/logout.yaml"
+
+  /v1/me:
+    $ref: "./docs/v1/account/me.yaml"
+
+  /v1/catalog:
+    $ref: "./docs/v1/catalog/list.yaml"
+
+  /v1/subscriptions:
+    $ref: "./docs/v1/subscriptions/index.yaml"
+  /v1/subscriptions/{id}:
+    $ref: "./docs/v1/subscriptions/item.yaml"
+
+  /v1/charges:
+    $ref: "./docs/v1/charges/list.yaml"
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: subtrack_session

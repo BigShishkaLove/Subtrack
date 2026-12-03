@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
-
 	"subtrack/internal/domain"
+	"time"
 )
 
 const (
@@ -75,19 +74,30 @@ func (s *Service) Delete(ctx context.Context, userID, id int64) error {
 	return nil
 }
 
-func errNotFound() error { return domain.NotFound("Подписка не найдена") }
+func errNotFound() error { return domain.ErrSubscriptionNotFound }
 
 func normalize(sub *domain.Subscription) error {
 	sub.Name = strings.TrimSpace(sub.Name)
-	_, firstErr := time.Parse(time.DateOnly, sub.FirstDue)
-	_, startedErr := time.Parse(time.DateOnly, sub.Started)
 
-	if sub.Name == "" || len([]rune(sub.Name)) > maxNameRunes ||
-		sub.Amount < minAmount || sub.Amount > maxAmount ||
-		sub.Months < minMonths || sub.Months > maxMonths ||
-		sub.Category == "" || len([]rune(sub.Category)) > maxCategoryRunes ||
-		firstErr != nil || startedErr != nil || sub.Started > sub.FirstDue {
-		return domain.Invalid("Проверьте стоимость, период и даты подписки")
+	switch {
+	case sub.Name == "" || len([]rune(sub.Name)) > maxNameRunes:
+		return domain.NewFieldError("name", "Укажите название (до 100 символов)")
+	case sub.Category == "" || len([]rune(sub.Category)) > maxCategoryRunes:
+		return domain.NewFieldError("category", "Укажите категорию (до 60 символов)")
+	case sub.Amount < minAmount || sub.Amount > maxAmount:
+		return domain.NewFieldError("amount", "Укажите сумму от 0.01 до 1 000 000 000")
+	case sub.Months < minMonths || sub.Months > maxMonths:
+		return domain.NewFieldError("months", "Укажите период от 1 до 120 месяцев")
+	}
+
+	if _, err := time.Parse(time.DateOnly, sub.Started); err != nil {
+		return domain.NewFieldError("started", "Формат даты: YYYY-MM-DD")
+	}
+	if _, err := time.Parse(time.DateOnly, sub.FirstDue); err != nil {
+		return domain.NewFieldError("firstDue", "Формат даты: YYYY-MM-DD")
+	}
+	if sub.Started > sub.FirstDue {
+		return domain.NewFieldError("firstDue", "Дата списания не может быть раньше начала учёта")
 	}
 	return nil
 }

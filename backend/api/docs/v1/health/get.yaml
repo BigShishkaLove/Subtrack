@@ -1,0 +1,22 @@
+get:
+  tags: [Система]
+  summary: Готовность API и каналов отправки
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, email, telegram, whatsapp]
+            properties:
+              ok:
+                type: boolean
+              email:
+                type: boolean
+              telegram:
+                type: boolean
+              whatsapp:
+                type: boolean
+    "500":
+      $ref: "../../common/responses/500.yaml"

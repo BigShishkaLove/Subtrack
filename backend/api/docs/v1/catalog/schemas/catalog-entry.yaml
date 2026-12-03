@@ -1,0 +1,18 @@
+type: object
+properties:
+  id:
+    type: string
+  name:
+    type: string
+  category:
+    type: string
+  color:
+    type: string
+  domain:
+    type: string
+  logo:
+    type: string
+  amount:
+    type: number
+  months:
+    type: integer

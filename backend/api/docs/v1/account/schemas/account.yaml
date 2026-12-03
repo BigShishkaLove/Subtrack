@@ -1,0 +1,24 @@
+type: object
+properties:
+  name:
+    type: string
+  login:
+    type: string
+  email:
+    type: string
+  telegram:
+    type: string
+  whatsapp:
+    type: string
+  days:
+    type: integer
+    minimum: 0
+    maximum: 30
+  emailOn:
+    type: boolean
+  telegramOn:
+    type: boolean
+  whatsappOn:
+    type: boolean
+  onboarded:
+    type: boolean

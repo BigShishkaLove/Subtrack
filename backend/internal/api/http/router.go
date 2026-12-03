@@ -2,54 +2,50 @@ package httptransport
 
 import (
 	"fmt"
+	"subtrack/internal/api/http/httperr"
+	"subtrack/internal/api/http/middleware"
+	"subtrack/internal/api/http/validation"
 
 	"github.com/gin-gonic/gin"
 
-	"subtrack/internal/api/http/handlers"
-	"subtrack/internal/api/http/middleware"
+	v1 "subtrack/internal/api/http/v1"
 )
 
 const maxBodyBytes = 16000
 
 type Deps struct {
-	Health         *handlers.HealthHandler
-	Auth           *handlers.AuthHandler
-	Account        *handlers.AccountHandler
-	Catalog        *handlers.CatalogHandler
-	Subscriptions  *handlers.SubscriptionHandler
-	Charges        *handlers.ChargeHandler
-	Authenticator  middleware.Authenticator
-	OpenAPIPath    string
+	Health         *HealthHandler
+	V1             v1.Deps
+	SwaggerEnabled bool
 	TrustedProxies []string
 }
 
 func NewRouter(d Deps) (*gin.Engine, error) {
 	gin.SetMode(gin.ReleaseMode)
+	validation.Install()
 
 	r := gin.New()
+	r.HandleMethodNotAllowed = true
 	if err := r.SetTrustedProxies(d.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("set trusted proxies: %w", err)
 	}
-	r.Use(middleware.AccessLog(), middleware.Recovery(), middleware.Security(maxBodyBytes))
+	r.Use(
+		middleware.AccessLog(),
+		httperr.Handler(),
+		middleware.Recovery(),
+		middleware.BodyLimit(maxBodyBytes),
+		middleware.Security(),
+	)
+	r.NoRoute(httperr.NoRoute)
+	r.NoMethod(httperr.NoMethod)
+
+	if d.SwaggerEnabled {
+		registerDocs(r)
+	}
 
 	api := r.Group("/api")
-	api.GET("/health", d.Health.Health)
-	api.GET("/readyz", d.Health.Ready)
-	api.StaticFile("/openapi.yaml", d.OpenAPIPath)
-
-	api.POST("/register", d.Auth.Register)
-	api.POST("/login", d.Auth.Login)
-	api.GET("/catalog", d.Catalog.Search)
-
-	private := api.Group("", middleware.RequireAccount(d.Authenticator))
-	private.GET("/me", d.Account.Get)
-	private.PUT("/me", d.Account.Save)
-	private.POST("/logout", d.Auth.Logout)
-	private.GET("/charges", d.Charges.Monthly)
-	private.GET("/subscriptions", d.Subscriptions.List)
-	private.POST("/subscriptions", d.Subscriptions.Create)
-	private.PUT("/subscriptions/:id", d.Subscriptions.Update)
-	private.DELETE("/subscriptions/:id", d.Subscriptions.Delete)
+	d.Health.Register(api)
+	v1.Register(api.Group(v1.Prefix), d.V1)
 
 	return r, nil
 }

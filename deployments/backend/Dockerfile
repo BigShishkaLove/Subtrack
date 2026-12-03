@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 ENV CGO_ENABLED=0 \
     GOOS=linux
 WORKDIR /src
@@ -15,10 +15,8 @@ RUN apk add --no-cache ca-certificates tzdata wget \
 
 WORKDIR /app
 COPY --from=build /out/server /app/server
-COPY --chmod=0555 api /app/api
 
-ENV HTTP_ADDR=:8080 \
-    OPENAPI_PATH=/app/api/openapi.yaml
+ENV HTTP_ADDR=:8080
 EXPOSE 8080
 USER app
 

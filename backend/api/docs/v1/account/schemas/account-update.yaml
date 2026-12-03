@@ -1,0 +1,10 @@
+allOf:
+  - $ref: "./account.yaml"
+  - type: object
+    properties:
+      currentPassword:
+        type: string
+        format: password
+      newPassword:
+        type: string
+        format: password

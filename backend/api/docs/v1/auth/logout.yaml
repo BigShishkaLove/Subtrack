@@ -1,0 +1,12 @@
+post:
+  tags: [Авторизация]
+  summary: Завершить сессию
+  security:
+    - session: []
+  responses:
+    "204":
+      description: Успешно
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

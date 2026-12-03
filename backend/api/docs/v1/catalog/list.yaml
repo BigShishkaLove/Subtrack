@@ -1,0 +1,24 @@
+get:
+  tags: [Каталог]
+  summary: Поиск сервиса по подстроке названия
+  parameters:
+    - name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 240
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "./schemas/catalog-entry.yaml"
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

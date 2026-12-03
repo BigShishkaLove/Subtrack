@@ -1,46 +1,30 @@
 package domain
 
-type Kind int
-
-const (
-	KindInvalid Kind = iota + 1
-	KindUnauthorized
-	KindForbidden
-	KindNotFound
-	KindConflict
-	KindTooManyRequests
-	KindUnavailable
+import (
+	"errors"
+	"fmt"
 )
 
-type Error struct {
-	Kind    Kind
+var (
+	ErrNotFound             = errors.New("not found")
+	ErrSubscriptionNotFound = errors.New("subscription not found")
+	ErrUnauthorized         = errors.New("unauthorized")
+	ErrSessionExpired       = errors.New("session expired")
+	ErrInvalidCredentials   = errors.New("invalid credentials")
+	ErrForbidden            = errors.New("forbidden")
+	ErrWrongPassword        = errors.New("wrong current password")
+	ErrConflict             = errors.New("conflict")
+	ErrLoginTaken           = errors.New("login already taken")
+	ErrServiceNotFound      = errors.New("service not found")
+	ErrTooManyRequests      = errors.New("too many requests")
+	ErrUnavailable          = errors.New("service unavailable")
+)
+
+type FieldError struct {
+	Field   string
 	Message string
-	Cause   error
 }
 
-func (e *Error) Error() string {
-	if e.Cause != nil {
-		return e.Message + ": " + e.Cause.Error()
-	}
-	return e.Message
-}
+func (e *FieldError) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Message) }
 
-func (e *Error) Unwrap() error { return e.Cause }
-
-func (e *Error) WithCause(cause error) *Error {
-	cp := *e
-	cp.Cause = cause
-	return &cp
-}
-
-func newError(kind Kind, msg string) *Error { return &Error{Kind: kind, Message: msg} }
-
-func Invalid(msg string) *Error         { return newError(KindInvalid, msg) }
-func Unauthorized(msg string) *Error    { return newError(KindUnauthorized, msg) }
-func Forbidden(msg string) *Error       { return newError(KindForbidden, msg) }
-func NotFound(msg string) *Error        { return newError(KindNotFound, msg) }
-func Conflict(msg string) *Error        { return newError(KindConflict, msg) }
-func TooManyRequests(msg string) *Error { return newError(KindTooManyRequests, msg) }
-func Unavailable(msg string) *Error     { return newError(KindUnavailable, msg) }
-
-var ErrNotFound = NotFound("Не найдено")
+func NewFieldError(field, msg string) *FieldError { return &FieldError{Field: field, Message: msg} }

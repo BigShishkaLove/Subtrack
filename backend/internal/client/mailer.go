@@ -8,17 +8,18 @@ import (
 	"fmt"
 	"net"
 	"net/smtp"
-	"time"
-
 	"subtrack/internal/config"
 	"subtrack/internal/domain"
 	"subtrack/pkg/validate"
+	"time"
 )
 
 const (
 	smtpDialTimeout = 10 * time.Second
 	smtpIOTimeout   = 20 * time.Second
 	smtpTLSPort     = "465"
+	mailFmt         = "From: %s\r\nTo: %s\r\nSubject: Subtrack\r\nMIME-Version: 1.0\r\n" +
+		"Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n"
 )
 
 type Mailer struct {
@@ -83,7 +84,7 @@ func (m *Mailer) Send(_ context.Context, to string, r domain.Reminder) error {
 		return err
 	}
 	body := base64.StdEncoding.EncodeToString([]byte(r.Text()))
-	if _, err := fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: Subtrack\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", m.cfg.From, to, body); err != nil {
+	if _, err := fmt.Fprintf(w, mailFmt, m.cfg.From, to, body); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {

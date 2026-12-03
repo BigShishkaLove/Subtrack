@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-
 	"subtrack/internal/db"
 	"subtrack/internal/domain"
 )
@@ -115,7 +114,11 @@ func (r *Repo) LockCredentials(ctx context.Context, id int64) (string, string, e
 // Update сохраняет профиль. Пустой tokenHash оставляет текущий токен без изменений.
 func (r *Repo) Update(ctx context.Context, id int64, a domain.Account, passHash, tokenHash string) error {
 	_, err := db.Conn(ctx, r.db).ExecContext(ctx,
-		`UPDATE users SET name=$1,login=$2,email=$3,telegram=$4,whatsapp=$5,notify_days=$6,email_on=$7,telegram_on=$8,whatsapp_on=$9,onboarded=$10,password_hash=$11,update_at=now(),token=coalesce(nullif($12,''),token) WHERE id=$13`,
+		`UPDATE users
+		SET name=$1,login=$2,email=$3,telegram=$4,whatsapp=$5,notify_days=$6,
+			email_on=$7,telegram_on=$8,whatsapp_on=$9,onboarded=$10,
+			password_hash=$11,update_at=now(),token=coalesce(nullif($12,''),token)
+		WHERE id=$13`,
 		a.Name, a.Login, a.Email, a.Telegram, a.Whatsapp, a.NotifyDays, a.EmailOn, a.TelegramOn, a.WhatsappOn, a.Onboarded, passHash, tokenHash, id)
 	if err != nil {
 		return fmt.Errorf("update user: %w", db.MapError(err))

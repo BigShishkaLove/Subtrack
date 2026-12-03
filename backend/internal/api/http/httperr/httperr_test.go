@@ -4,24 +4,24 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"subtrack/internal/domain"
 	"testing"
 
 	"github.com/gin-gonic/gin"
-
-	"subtrack/internal/domain"
 )
 
 func run(err error) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-	Abort(c, err)
+	r := gin.New()
+	r.Use(Handler())
+	r.GET("/", func(c *gin.Context) { Abort(c, err) })
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
 	return w
 }
 
 func TestAbortDomainError(t *testing.T) {
-	w := run(domain.NotFound("Подписка не найдена"))
+	w := run(domain.ErrSubscriptionNotFound)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d", w.Code)
 	}

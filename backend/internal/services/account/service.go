@@ -4,12 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"golang.org/x/crypto/bcrypt"
-
 	"subtrack/internal/domain"
 	"subtrack/pkg/token"
 	"subtrack/pkg/validate"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -40,14 +39,12 @@ func (s *Service) Get(ctx context.Context, id int64) (domain.Account, error) {
 	return s.repo.Account(ctx, id)
 }
 
-// Update сохраняет профиль. При смене логина или пароля требует текущий пароль
-// и возвращает новую сессию (прежняя заменяется); иначе возвращает nil.
 func (s *Service) Update(ctx context.Context, id int64, in domain.AccountUpdate) (*domain.Session, error) {
 	in.Login = strings.ToLower(strings.TrimSpace(in.Login))
 	in.Name = strings.TrimSpace(in.Name)
 
-	if !validContacts(in.Account) {
-		return nil, domain.Invalid("Проверьте контактные данные и срок уведомления")
+	if err := validateAccount(in.Account); err != nil {
+		return nil, err
 	}
 
 	var session *domain.Session
@@ -61,11 +58,11 @@ func (s *Service) Update(ctx context.Context, id int64, in domain.AccountUpdate)
 		var raw, tokenHash string
 		if change {
 			if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.CurrentPassword)) != nil {
-				return domain.Forbidden("Проверьте текущий пароль")
+				return domain.ErrWrongPassword
 			}
 			if in.NewPassword != "" {
 				if !validate.Password(in.NewPassword) {
-					return domain.Invalid("Пароль должен содержать от 8 символов и до 72 байт")
+					return domain.NewFieldError("newPassword", "Пароль должен содержать от 8 символов и до 72 байт")
 				}
 				h, err := bcrypt.GenerateFromPassword([]byte(in.NewPassword), bcrypt.DefaultCost)
 				if err != nil {
@@ -92,18 +89,20 @@ func (s *Service) Update(ctx context.Context, id int64, in domain.AccountUpdate)
 	return session, nil
 }
 
-func validContacts(a domain.Account) bool {
+func validateAccount(a domain.Account) error {
 	switch {
-	case !validate.Login(a.Login), a.Name == "", len([]rune(a.Name)) > maxNameRunes:
-		return false
+	case !validate.Login(a.Login):
+		return domain.NewFieldError("login", "От 3 до 80 допустимых символов")
+	case a.Name == "", len([]rune(a.Name)) > maxNameRunes:
+		return domain.NewFieldError("name", "Укажите имя (до 80 символов)")
 	case a.NotifyDays < 0, a.NotifyDays > maxNotifyDays:
-		return false
+		return domain.NewFieldError("days", "Допустимое значение: от 0 до 30")
 	case (a.EmailOn || a.Email != "") && !validate.Email(a.Email):
-		return false
+		return domain.NewFieldError("email", "Некорректный адрес почты")
 	case (a.TelegramOn || a.Telegram != "") && !validate.Telegram(a.Telegram):
-		return false
+		return domain.NewFieldError("telegram", "Укажите числовой ID чата")
 	case (a.WhatsappOn || a.Whatsapp != "") && !validate.WhatsApp(a.Whatsapp):
-		return false
+		return domain.NewFieldError("whatsapp", "Укажите номер с кодом страны")
 	}
-	return true
+	return nil
 }

@@ -4,9 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"time"
-
 	"subtrack/internal/domain"
+	"time"
 )
 
 const scanInterval = 5 * time.Minute

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-
 	"subtrack/internal/db"
 	"subtrack/internal/domain"
 )

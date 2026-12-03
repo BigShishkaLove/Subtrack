@@ -5,17 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sync"
-	"time"
-
-	httptransport "subtrack/internal/api/http"
-	"subtrack/internal/api/http/handlers"
 	"subtrack/internal/api/http/httpx"
 	"subtrack/internal/cache"
 	"subtrack/internal/client"
 	"subtrack/internal/config"
 	"subtrack/internal/db"
 	"subtrack/internal/domain"
+	"sync"
+	"time"
+
+	httptransport "subtrack/internal/api/http"
+
+	httpv1 "subtrack/internal/api/http/v1"
+	v1handlers "subtrack/internal/api/http/v1/handlers"
 
 	catalogrepo "subtrack/internal/repo/catalog"
 	chargerepo "subtrack/internal/repo/charge"
@@ -78,15 +80,18 @@ func New(ctx context.Context, conf *config.Config) (*App, error) {
 	cookie := httpx.Cookie{Secure: conf.Session.CookieSecure, MaxAge: conf.Session.CookieMaxAge()}
 
 	router, err := httptransport.NewRouter(httptransport.Deps{
-		Health:         handlers.NewHealthHandler(sqlDB, redisClient, notifiers),
-		Auth:           handlers.NewAuthHandler(authSvc, accountSvc, cookie),
-		Account:        handlers.NewAccountHandler(accountSvc, cookie),
-		Catalog:        handlers.NewCatalogHandler(catalogSvc),
-		Subscriptions:  handlers.NewSubscriptionHandler(subscriptionSvc),
-		Charges:        handlers.NewChargeHandler(chargeSvc),
-		Authenticator:  authSvc,
-		OpenAPIPath:    conf.App.OpenAPIPath,
+		Health:         httptransport.NewHealthHandler(sqlDB, redisClient),
+		SwaggerEnabled: conf.App.SwaggerEnabled,
 		TrustedProxies: conf.App.TrustedProxies,
+		V1: httpv1.Deps{
+			Health:        v1handlers.NewHealthHandler(notifiers),
+			Auth:          v1handlers.NewAuthHandler(authSvc, accountSvc, cookie),
+			Account:       v1handlers.NewAccountHandler(accountSvc, cookie),
+			Catalog:       v1handlers.NewCatalogHandler(catalogSvc),
+			Subscriptions: v1handlers.NewSubscriptionHandler(subscriptionSvc),
+			Charges:       v1handlers.NewChargeHandler(chargeSvc),
+			Authenticator: authSvc,
+		},
 	})
 	if err != nil {
 		_ = dbClient.Close()

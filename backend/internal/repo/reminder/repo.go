@@ -5,16 +5,22 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
-
 	"subtrack/internal/db"
 	"subtrack/internal/domain"
+	"time"
 )
 
 const (
-	billsQuery = `SELECT s.id,s.name,s.amount::text,s.first_due,s.months,u.notify_days,u.email,u.telegram,u.whatsapp,u.email_on,u.telegram_on,u.whatsapp_on FROM subscriptions s JOIN users u ON u.id=s.user_id WHERE (email_on OR telegram_on OR whatsapp_on) AND started<=CURRENT_DATE`
+	billsQuery = `SELECT s.id,s.name,s.amount::text,s.first_due,s.months,u.notify_days,
+		u.email,u.telegram,u.whatsapp,u.email_on,u.telegram_on,u.whatsapp_on
+		FROM subscriptions s JOIN users u ON u.id=s.user_id
+		WHERE (email_on OR telegram_on OR whatsapp_on) AND started<=CURRENT_DATE`
 
-	claimQuery = `INSERT INTO reminders(subscription_id,due,channel,lease_until) VALUES($1,$2,$3,now()+interval '10 minutes') ON CONFLICT(subscription_id,due,channel) DO UPDATE SET lease_until=excluded.lease_until WHERE reminders.sent_at IS NULL AND reminders.lease_until<now() RETURNING 1`
+	claimQuery = `INSERT INTO reminders(subscription_id,due,channel,lease_until)
+		VALUES($1,$2,$3,now()+interval '10 minutes')
+		ON CONFLICT(subscription_id,due,channel) DO UPDATE SET lease_until=excluded.lease_until
+		WHERE reminders.sent_at IS NULL AND reminders.lease_until<now()
+		RETURNING 1`
 )
 
 type Repo struct {

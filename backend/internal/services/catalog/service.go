@@ -5,9 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
-
 	"subtrack/internal/domain"
+	"time"
 )
 
 const (
@@ -34,11 +33,10 @@ func NewService(repo Repository, cache Cache) *Service {
 	return &Service{repo: repo, cache: cache}
 }
 
-// Search возвращает готовый JSON-массив сервисов; результат кэшируется на 15 минут.
 func (s *Service) Search(ctx context.Context, q string) ([]byte, error) {
 	q = strings.ToLower(strings.TrimSpace(q))
 	if len(q) > maxQueryLen {
-		return nil, domain.Invalid("Слишком длинный запрос")
+		return nil, domain.NewFieldError("q", "Слишком длинный запрос")
 	}
 
 	key := cachePrefix + q
@@ -54,6 +52,6 @@ func (s *Service) Search(ctx context.Context, q string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("marshal catalog: %w", err)
 	}
-	_ = s.cache.Set(ctx, key, b, cacheTTL) // кэш необязателен: сбой записи не ломает ответ
+	_ = s.cache.Set(ctx, key, b, cacheTTL)
 	return b, nil
 }

@@ -1,0 +1,46 @@
+get:
+  tags: [Профиль]
+  summary: Профиль пользователя
+  security:
+    - session: []
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas/account.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"
+put:
+  tags: [Профиль]
+  summary: Обновить профиль и напоминания
+  security:
+    - session: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "./schemas/account-update.yaml"
+  responses:
+    "200":
+      description: Успешно
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas/account.yaml"
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "403":
+      $ref: "../../common/responses/403.yaml"
+    "409":
+      $ref: "../../common/responses/409.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

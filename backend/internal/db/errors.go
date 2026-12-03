@@ -2,10 +2,9 @@ package db
 
 import (
 	"errors"
+	"subtrack/internal/domain"
 
 	"github.com/jackc/pgx/v5/pgconn"
-
-	"subtrack/internal/domain"
 )
 
 const (
@@ -21,9 +20,9 @@ func MapError(err error) error {
 	}
 	switch pgErr.Code {
 	case pgUniqueViolation:
-		return domain.Conflict("Этот логин уже занят")
+		return domain.ErrLoginTaken
 	case pgForeignKeyViolation:
-		return domain.Invalid("Сервис не найден")
+		return domain.ErrServiceNotFound
 	}
 	return err
 }

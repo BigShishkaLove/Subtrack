@@ -4,13 +4,13 @@ import "subtrack/pkg/env"
 
 const (
 	defaultHTTPAddr           = ":8080"
-	defaultOpenAPIPath        = "/app/api/openapi.yaml"
+	defaultSwaggerEnabled     = true
 	defaultShutdownTimeoutSec = 15
 )
 
 type App struct {
 	HTTPAddr           string
-	OpenAPIPath        string
+	SwaggerEnabled     bool
 	ShutdownTimeoutSec int
 	TrustedProxies     []string
 }
@@ -18,7 +18,7 @@ type App struct {
 func NewAppConfig() *App {
 	return &App{
 		HTTPAddr:           env.String("HTTP_ADDR", defaultHTTPAddr),
-		OpenAPIPath:        env.String("OPENAPI_PATH", defaultOpenAPIPath),
+		SwaggerEnabled:     env.Bool("SWAGGER_ENABLED", defaultSwaggerEnabled),
 		ShutdownTimeoutSec: env.Int("SHUTDOWN_TIMEOUT_SEC", defaultShutdownTimeoutSec),
 		TrustedProxies:     env.List("TRUSTED_PROXIES"),
 	}

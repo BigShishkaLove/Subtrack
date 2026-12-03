@@ -1,0 +1,28 @@
+type: object
+required: [name, category, amount, months, firstDue, started]
+properties:
+  id:
+    type: integer
+    readOnly: true
+  service:
+    type: string
+  name:
+    type: string
+    maxLength: 100
+  category:
+    type: string
+    maxLength: 60
+  amount:
+    type: number
+    minimum: 0.01
+    maximum: 1000000000
+  months:
+    type: integer
+    minimum: 1
+    maximum: 120
+  firstDue:
+    type: string
+    format: date
+  started:
+    type: string
+    format: date
