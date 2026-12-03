@@ -1,0 +1,55 @@
+name: subtrack
+services:
+  db:
+    build: {context: ., dockerfile: deployments/db/Dockerfile}
+    environment:
+      POSTGRES_DB: subtrack
+      POSTGRES_USER: subtrack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U subtrack"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    build: {context: ., dockerfile: deployments/redis/Dockerfile}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrations:
+    build: {context: ., dockerfile: deployments/migrations/Dockerfile}
+    environment:
+      PGHOST: db
+      PGUSER: subtrack
+      PGDATABASE: subtrack
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: "sslmode=disable"
+    depends_on:
+      db: {condition: service_healthy}
+  backend:
+    build: {context: ., dockerfile: deployments/backend/Dockerfile}
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGUSER: subtrack
+      PGDATABASE: subtrack
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGSSLMODE: disable
+      REDIS_ADDR: redis:6379
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+  frontend:
+    build: {context: ., dockerfile: deployments/frontend/Dockerfile}
+    ports: ["127.0.0.1:${PORT:-8080}:80"]
+    depends_on: [backend]
+    restart: unless-stopped
+volumes:
+  postgres_data: {}

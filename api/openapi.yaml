@@ -1,0 +1,395 @@
+openapi: 3.0.3
+info:
+  title: Subtrack API
+  version: 1.0.0
+  description: Учёт подписок в рублях. Даты в формате YYYY-MM-DD. Сессия передаётся
+    в HttpOnly cookie.
+servers:
+- url: /api
+paths:
+  /health:
+    get:
+      summary: Готовность API и каналов отправки
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  email:
+                    type: boolean
+                  telegram:
+                    type: boolean
+                  whatsapp:
+                    type: boolean
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /register:
+    post:
+      summary: Регистрация с созданием сессии
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+  /login:
+    post:
+      summary: Вход по логину и паролю
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+  /logout:
+    post:
+      summary: Завершить сессию
+      responses:
+        '204':
+          description: Успешно
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - session: []
+  /me:
+    get:
+      summary: Профиль пользователя
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - session: []
+    put:
+      summary: Обновить профиль и напоминания
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountUpdate'
+      security:
+      - session: []
+  /catalog:
+    get:
+      summary: Поиск сервиса по подстроке названия
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CatalogEntry'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+  /subscriptions:
+    get:
+      summary: Список подписок
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subscription'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - session: []
+    post:
+      summary: Добавить подписку
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Subscription'
+      security:
+      - session: []
+  /subscriptions/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Изменить подписку
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Subscription'
+      security:
+      - session: []
+    delete:
+      summary: Удалить подписку
+      responses:
+        '204':
+          description: Успешно
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - session: []
+  /charges:
+    get:
+      summary: Двенадцать месячных сумм в рублях по календарю списаний
+      responses:
+        '200':
+          description: Успешно
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: number
+                minItems: 12
+                maxItems: 12
+        default:
+          description: Ошибка запроса или сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - session: []
+      parameters:
+      - name: year
+        in: query
+        schema:
+          type: integer
+          minimum: 1900
+          maximum: 2200
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: subtrack_session
+  schemas:
+    Credentials:
+      type: object
+      properties:
+        login:
+          type: string
+        password:
+          type: string
+          format: password
+      required:
+      - login
+      - password
+    Account:
+      type: object
+      properties:
+        name:
+          type: string
+        login:
+          type: string
+        email:
+          type: string
+        telegram:
+          type: string
+        whatsapp:
+          type: string
+        days:
+          type: integer
+          minimum: 0
+          maximum: 30
+        emailOn:
+          type: boolean
+        telegramOn:
+          type: boolean
+        whatsappOn:
+          type: boolean
+        onboarded:
+          type: boolean
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+    CatalogEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        color:
+          type: string
+        domain:
+          type: string
+        logo:
+          type: string
+        amount:
+          type: number
+        months:
+          type: integer
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        service:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        amount:
+          type: number
+          minimum: 0.01
+          maximum: 1000000000
+        months:
+          type: integer
+          minimum: 1
+          maximum: 120
+        firstDue:
+          type: string
+          format: date
+        started:
+          type: string
+          format: date
+      required:
+      - name
+      - category
+      - amount
+      - months
+      - firstDue
+      - started
+    Registration:
+      allOf:
+      - $ref: '#/components/schemas/Credentials'
+      - type: object
+        properties:
+          name:
+            type: string
+          email:
+            type: string
+            format: email
+        required:
+        - name
+        - email
+    AccountUpdate:
+      allOf:
+      - $ref: '#/components/schemas/Account'
+      - type: object
+        properties:
+          currentPassword:
+            type: string
+            format: password
+          newPassword:
+            type: string
+            format: password

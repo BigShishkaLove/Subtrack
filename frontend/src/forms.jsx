@@ -1,0 +1,605 @@
+import React, { useEffect, useState } from "react";
+import {
+  Search,
+  Plus,
+  ChevronRight,
+  ChevronLeft,
+  Trash2,
+  Mail,
+  Send,
+  MessageCircle,
+  UserRound,
+  Bell,
+  Check,
+  LockKeyhole,
+  Download,
+  BookOpen,
+} from "lucide-react";
+import { Logo, Modal, Select } from "./widgets";
+import { api, iso, today, atMonth, categories, money, period } from "./model";
+const featured = [
+  "spotify",
+  "netflix",
+  "youtube",
+  "figma",
+  "notion",
+  "icloud",
+  "yandex-plus",
+];
+export function CatalogPicker({ catalog, server, onPick }) {
+  const [q, Q] = useState(""),
+    [results, R] = useState(null),
+    [error, E] = useState("");
+  useEffect(() => {
+    let stale = false;
+    R(null);
+    E("");
+    if (!server || !q.trim()) return;
+    const t = setTimeout(
+      () =>
+        api("catalog?q=" + encodeURIComponent(q.trim()))
+          .then((r) => {
+            if (!stale) R(r);
+          })
+          .catch((e) => {
+            if (!stale) E(e.message);
+          }),
+      170,
+    );
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [q, server]);
+  const items = q.trim()
+    ? server
+      ? results
+      : catalog.filter((c) =>
+          c.name.toLowerCase().includes(q.trim().toLowerCase()),
+        )
+    : [
+        ...featured
+          .map((id) => catalog.find((c) => c.id === id))
+          .filter(Boolean),
+        ...catalog.filter((c) => !featured.includes(c.id)),
+      ];
+  return (
+    <>
+      <label className="searchbox big">
+        <Search size={18} />
+        <input
+          autoFocus
+          placeholder="Поиск среди сервисов"
+          aria-label="Поиск по каталогу"
+          value={q}
+          maxLength={70}
+          onChange={(e) => Q(e.target.value)}
+        />
+      </label>
+      <div className="section-caption">
+        {q ? "Результаты поиска" : "Популярные сервисы"}
+      </div>
+      <div className="pick-list">
+        {items?.slice(0, 40).map((c) => (
+          <button key={c.id} onClick={() => onPick(c)}>
+            <Logo item={c} catalog={catalog} />
+            <span>
+              <b>{c.name}</b>
+              <small>{c.category}</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+        {items?.length === 0 && (
+          <p className="empty-text">Сервис не найден. Можно добавить свой.</p>
+        )}
+        {!items && <p>{error || "Поиск…"}</p>}
+      </div>
+      <button
+        className="borderbtn full"
+        onClick={() =>
+          onPick({
+            id: "",
+            name: q.trim(),
+            category: "Другое",
+            amount: "",
+            months: 1,
+          })
+        }
+      >
+        <Plus size={16} />
+        Добавить свой сервис
+      </button>
+    </>
+  );
+}
+export function SubscriptionModal({
+  edit,
+  initial,
+  catalog,
+  server,
+  onSave,
+  onRemove,
+  onClose,
+}) {
+  const blank = (c) => ({
+    service: c.id,
+    name: c.name,
+    category: c.category,
+    amount: c.amount,
+    months: c.months,
+    firstDue: iso(atMonth(today(), c.months)),
+    started: iso(today()),
+  });
+  const [s, S] = useState(edit || (initial ? blank(initial) : null)),
+    [confirm, C] = useState(false),
+    [busy, B] = useState(false),
+    [error, E] = useState("");
+  function set(k, v) {
+    S({ ...s, [k]: v });
+  }
+  async function submit(e) {
+    e?.preventDefault();
+    if (busy) return;
+    B(true);
+    E("");
+    try {
+      if (confirm) await onRemove(s.id);
+      else
+        await onSave({
+          ...s,
+          name: s.name.trim(),
+          months: +s.months,
+          amount: +s.amount,
+        });
+      onClose();
+    } catch (e) {
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  return (
+    <Modal
+      title={
+        confirm
+          ? "Удалить подписку?"
+          : edit
+            ? "Редактировать подписку"
+            : "Добавить подписку"
+      }
+      onClose={onClose}
+    >
+      {confirm ? (
+        <>
+          <p>
+            «{s.name}» исчезнет из списка и расчёта расходов. Подписка в самом
+            сервисе продолжит действовать.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="btnrow">
+            <button className="borderbtn" onClick={() => C(false)}>
+              Отмена
+            </button>
+            <button className="dangerbtn" disabled={busy} onClick={submit}>
+              Удалить
+            </button>
+          </div>
+        </>
+      ) : !s ? (
+        <CatalogPicker
+          catalog={catalog}
+          server={server}
+          onPick={(c) => S(blank(c))}
+        />
+      ) : (
+        <form onSubmit={submit} className="form">
+          <div className="selected-service">
+            <Logo item={s} catalog={catalog} />
+            <div>
+              <b>{s.name || "Свой сервис"}</b>
+              <small>
+                {s.service
+                  ? "Укажите условия своего тарифа"
+                  : "Введите данные подписки"}
+              </small>
+            </div>
+            {!edit && (
+              <button type="button" className="textbtn" onClick={() => S(null)}>
+                Выбрать другой
+              </button>
+            )}
+          </div>
+          <label>
+            Название
+            <input
+              required
+              maxLength={100}
+              value={s.name}
+              onChange={(e) => set("name", e.target.value)}
+            />
+          </label>
+          <label>
+            Категория
+            <Select
+              value={s.category}
+              onChange={(e) => set("category", e.target.value)}
+            >
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </label>
+          <div className="formgrid">
+            <label>
+              Цена за период, ₽
+              <input
+                type="number"
+                step=".01"
+                min=".01"
+                max="1000000000"
+                required
+                value={s.amount}
+                onChange={(e) => set("amount", e.target.value)}
+              />
+            </label>
+            <label>
+              Период, месяцев
+              <input
+                type="number"
+                min="1"
+                max="120"
+                required
+                value={s.months}
+                onChange={(e) => set("months", e.target.value)}
+              />
+            </label>
+            <label>
+              Начало учёта
+              <input
+                type="date"
+                required
+                max={s.firstDue}
+                value={s.started}
+                onChange={(e) => set("started", e.target.value)}
+              />
+            </label>
+            <label>
+              Дата списания
+              <input
+                type="date"
+                min={s.started}
+                required
+                value={s.firstDue}
+                onChange={(e) => set("firstDue", e.target.value)}
+              />
+            </label>
+          </div>
+          {s.service && !edit && (
+            <small>Цена из каталога ориентировочная. Её можно изменить.</small>
+          )}
+          {error && (
+            <p className="err" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="btnrow">
+            {edit && (
+              <button
+                type="button"
+                className="textbtn red"
+                onClick={() => C(true)}
+              >
+                <Trash2 size={15} />
+                Удалить
+              </button>
+            )}
+            <button type="submit" className="primarybtn push" disabled={busy}>
+              {busy ? "Сохранение…" : edit ? "Сохранить" : "Добавить подписку"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+export function Auth({ server, onSuccess, onClose }) {
+  const [register, R] = useState(false),
+    [err, E] = useState(""),
+    [busy, B] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    E("");
+    B(true);
+    const data = Object.fromEntries(new FormData(e.target));
+    try {
+      const acc = await api(register ? "register" : "login", "POST", data);
+      await onSuccess(acc);
+    } catch (e) {
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  return (
+    <Modal
+      title={
+        !server
+          ? "Демоверсия Subtrack"
+          : register
+            ? "Создать аккаунт"
+            : "Войти в Subtrack"
+      }
+      onClose={onClose}
+    >
+      {!server ? (
+        <>
+          <p>
+            В этом режиме изменения сохраняются в текущем браузере. Для личных
+            аккаунтов и отправки напоминаний запустите полную версию через
+            Docker Compose.
+          </p>
+          <a className="primarybtn" href="/subtrack.zip" download>
+            <Download size={17} />
+            Скачать проект
+          </a>
+        </>
+      ) : (
+        <form className="form" onSubmit={submit}>
+          {register && (
+            <>
+              <label>
+                Имя
+                <input
+                  name="name"
+                  autoComplete="name"
+                  required
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                Электронная почта
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                />
+              </label>
+            </>
+          )}
+          <label>
+            Логин
+            <input
+              name="login"
+              autoComplete="username"
+              required
+              minLength={3}
+              maxLength={80}
+            />
+          </label>
+          <label>
+            Пароль
+            <input
+              type="password"
+              name="password"
+              autoComplete={register ? "new-password" : "current-password"}
+              required
+              minLength={register ? 8 : 1}
+            />
+          </label>
+          {err && (
+            <p className="err" role="alert">
+              {err}
+            </p>
+          )}
+          <button className="primarybtn full" disabled={busy}>
+            {busy ? "Подождите…" : register ? "Создать аккаунт" : "Войти"}
+          </button>
+          <button
+            type="button"
+            className="textbtn center"
+            onClick={() => {
+              R(!register);
+              E("");
+            }}
+          >
+            {register ? "Уже есть аккаунт? Войти" : "Создать новый аккаунт"}
+          </button>
+        </form>
+      )}
+    </Modal>
+  );
+}
+export function Settings({
+  account,
+  server,
+  channels,
+  isDemo,
+  onSave,
+  onAuth,
+  onGuide,
+  theme,
+  onTheme,
+}) {
+  const [s, S] = useState(account),
+    [err, E] = useState(""),
+    [busy, B] = useState(false);
+  useEffect(
+    () => S({ ...account, newPassword: "", currentPassword: "" }),
+    [account],
+  );
+  const set = (k, v) => S({ ...s, [k]: v });
+  async function submit(e) {
+    e.preventDefault();
+    B(true);
+    E("");
+    try {
+      await onSave(s);
+    } catch (e) {
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  return (
+    <form className="settings form" onSubmit={submit}>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>
+            <UserRound size={19} />
+            Профиль
+          </h2>
+          {isDemo && (
+            <button type="button" className="textbtn" onClick={onAuth}>
+              {server ? "Войти в аккаунт" : "О демоверсии"}
+            </button>
+          )}
+        </div>
+        <div className="settings-content">
+          <div className="formgrid">
+            <label>
+              Имя
+              <input
+                required
+                value={s.name}
+                maxLength={80}
+                onChange={(e) => set("name", e.target.value)}
+              />
+            </label>
+            <label>
+              Логин
+              <input
+                required
+                readOnly={isDemo}
+                value={s.login}
+                onChange={(e) => set("login", e.target.value)}
+              />
+            </label>
+            {!isDemo && (
+              <>
+                <label>
+                  Текущий пароль
+                  <input
+                    autoComplete="current-password"
+                    type="password"
+                    value={s.currentPassword || ""}
+                    onChange={(e) => set("currentPassword", e.target.value)}
+                  />
+                </label>
+                <label>
+                  Новый пароль
+                  <input
+                    autoComplete="new-password"
+                    type="password"
+                    minLength={8}
+                    value={s.newPassword || ""}
+                    onChange={(e) => set("newPassword", e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>
+            <Bell size={19} />
+            Напоминания
+          </h2>
+        </div>
+        <div className="settings-content">
+          <label>
+            За сколько дней до оплаты уведомить
+            <input
+              type="number"
+              value={s.days}
+              min="0"
+              max="30"
+              required
+              onChange={(e) =>
+                set("days", e.target.value === "" ? "" : +e.target.value)
+              }
+            />
+          </label>
+          {isDemo && (
+            <small>
+              В деморежиме настройки сохраняются в браузере. Отправка доступна в
+              личном аккаунте.
+            </small>
+          )}
+          {[
+            ["email", "Электронная почта", Mail, "mail@example.com"],
+            ["telegram", "Telegram", Send, "Числовой ID чата"],
+            ["whatsapp", "WhatsApp", MessageCircle, "Номер с кодом страны"],
+          ].map(([key, title, I, placeholder]) => (
+            <div className="channel" key={key}>
+              <label className="channel-title">
+                <I size={18} />
+                <b>{title}</b>
+                <input
+                  type="checkbox"
+                  className="switch"
+                  checked={s[key + "On"]}
+                  onChange={(e) => set(key + "On", e.target.checked)}
+                />
+              </label>
+              {s[key + "On"] && (
+                <label>
+                  <span className="sr">{placeholder}</span>
+                  <input
+                    aria-label={placeholder}
+                    placeholder={placeholder}
+                    type={key === "email" ? "email" : "text"}
+                    pattern={
+                      key === "telegram"
+                        ? "-?[0-9]{1,20}"
+                        : key === "whatsapp"
+                          ? "[+]?[0-9]{7,15}"
+                          : undefined
+                    }
+                    value={s[key]}
+                    required
+                    onChange={(e) => set(key, e.target.value)}
+                  />
+                  {!isDemo && !channels?.[key] && (
+                    <small>
+                      Для отправки подключите канал в конфигурации сервера.
+                    </small>
+                  )}
+                </label>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Интерфейс</h2>
+        </div>
+        <div className="settings-content interface">
+          <label>
+            Тема
+            <Select value={theme} onChange={(e) => onTheme(e.target.value)}>
+              <option value="light">Светлая</option>
+              <option value="dark">Тёмная</option>
+            </Select>
+          </label>
+          <button type="button" className="borderbtn" onClick={onGuide}>
+            <BookOpen size={16} />
+            Пройти гид
+          </button>
+        </div>
+      </section>
+      {err && (
+        <p className="err" role="alert">
+          {err}
+        </p>
+      )}
+      <button disabled={busy} className="primarybtn">
+        {busy ? "Сохранение…" : "Сохранить настройки"}
+      </button>
+    </form>
+  );
+}
