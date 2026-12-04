@@ -1,10 +1,13 @@
+import Select from "./Select";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Layers,
   Wallet,
   CreditCard,
   CalendarRange,
-  ChevronDown,
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -50,14 +53,6 @@ export function Logo({ item, catalog, small = false }) {
       ) : (
         item.name.slice(0, 1)
       )}
-    </span>
-  );
-}
-export function Select({ children, ...props }) {
-  return (
-    <span className="select">
-      <select {...props}>{children}</select>
-      <ChevronDown size={14} />
     </span>
   );
 }
@@ -164,8 +159,7 @@ export function KPIs({ subs }) {
   );
 }
 export function Chart({ subs }) {
-  const [range, setRange] = useState(6),
-    [hover, setHover] = useState(null);
+  const [range, setRange] = useState(6);
   const months = Array.from({ length: Number(range) }, (_, i) => {
     const d = atMonth(today(), i - range + 1);
     const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59);
@@ -187,14 +181,11 @@ export function Chart({ subs }) {
         <Select
           aria-label="Период графика"
           value={range}
-          onChange={(e) => {
-            setRange(+e.target.value);
-            setHover(null);
-          }}
+          onValueChange={(value) => setRange(Number(value))}
         >
+          <option value="3">3 месяца</option>
           <option value="6">6 месяцев</option>
           <option value="12">12 месяцев</option>
-          <option value="3">3 месяца</option>
         </Select>
       </div>
       <div className="chart-legend">
@@ -218,20 +209,15 @@ export function Chart({ subs }) {
           <div className="bars">
             {months.map((m, i) => (
               <div className="bar-col" key={i}>
-                <button
+                <div
                   className={"bar " + (i === months.length - 1 ? "last" : "")}
+                  role="img"
+                  tabIndex={0}
                   aria-label={m.label + " " + money(m.val)}
                   style={{ height: Math.max(1, (m.val / top) * 100) + "%" }}
-                  onMouseEnter={() => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(i)}
-                  onBlur={() => setHover(null)}
-                  onClick={() => setHover(hover === i ? null : i)}
                 >
-                  {hover === i && (
-                    <span className="chart-tip">{money(m.val)}</span>
-                  )}
-                </button>
+                  <span className="chart-tip" aria-hidden="true">{money(m.val)}</span>
+                </div>
                 <span
                   className={
                     "x-label " + (i === months.length - 1 ? "current" : "")
@@ -251,7 +237,11 @@ export function Upcoming({ subs, catalog, onShow, all = false }) {
   const sorted = [...subs].sort((a, b) => nextDue(a) - nextDue(b)),
     items = all ? sorted : sorted.slice(0, 3);
   return (
-    <section className={all ? "upcoming-all" : "panel upcoming"}>
+    <section
+      className={all ? "upcoming-all" : "panel upcoming"}
+      aria-label={all ? "Список предстоящих списаний" : undefined}
+      tabIndex={all ? 0 : undefined}
+    >
       {!all && (
         <div className="panel-head">
           <h2>Ближайшие списания</h2>
@@ -287,20 +277,44 @@ export function Upcoming({ subs, catalog, onShow, all = false }) {
     </section>
   );
 }
+const collator = new Intl.Collator("ru", { sensitivity: "base" });
+const columns = [
+  { key: "name", title: "Сервис", asc: "Сервис от А до Я", desc: "Сервис от Я до А", compare: (a, b) => collator.compare(a.name, b.name) },
+  { key: "category", title: "Категория", asc: "Категория от А до Я", desc: "Категория от Я до А", compare: (a, b) => collator.compare(a.category, b.category) },
+  { key: "cost", title: "Стоимость", asc: "Сначала дешёвые", desc: "Сначала дорогие", compare: (a, b) => a.amount - b.amount },
+  { key: "date", title: "Следующее списание", asc: "Сначала ближайшие", desc: "Сначала поздние", compare: (a, b) => nextDue(a) - nextDue(b) },
+];
+
+const pageSize = 6;
+
 export function Table({ subs, catalog, onEdit, onAdd }) {
   const [query, Q] = useState(""),
     [category, C] = useState("Все категории"),
     [filters, F] = useState(false),
     [pg, P] = useState(0),
-    [sort, S] = useState("added");
+    [sort, setSort] = useState("date-asc");
   const rows = subs.filter(
     (s) =>
       s.name.toLowerCase().includes(query.toLowerCase()) &&
       (category === "Все категории" || category === s.category),
   );
-  if (sort === "cost") rows.sort((a, b) => monthly(b) - monthly(a));
-  if (sort === "date") rows.sort((a, b) => nextDue(a) - nextDue(b));
-  const page = Math.min(pg, Math.max(0, Math.ceil(rows.length / 6) - 1));
+  const [key, direction] = sort.split("-");
+  const column = columns.find((c) => c.key === key);
+  if (column) {
+    const sign = direction === "asc" ? 1 : -1;
+    rows.sort((a, b) => sign * column.compare(a, b));
+  } else if (sort === "monthly") {
+    rows.sort((a, b) => monthly(b) - monthly(a));
+  }
+  function changeSort(next) {
+    setSort(next);
+    P(0);
+  }
+  const page = Math.min(pg, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
+  const start = page * pageSize;
+  const pageRows = rows.slice(start, start + pageSize);
+  const reservedRows = Math.min(subs.length, pageSize);
+  const emptySlots = reservedRows - pageRows.length;
   return (
     <section className="panel table-panel">
       <div className="panel-head table-head">
@@ -336,8 +350,8 @@ export function Table({ subs, catalog, onEdit, onAdd }) {
           <Select
             aria-label="Категория"
             value={category}
-            onChange={(e) => {
-              C(e.target.value);
+            onValueChange={(value) => {
+              C(value);
               P(0);
             }}
           >
@@ -348,36 +362,43 @@ export function Table({ subs, catalog, onEdit, onAdd }) {
           <Select
             aria-label="Сортировка"
             value={sort}
-            onChange={(e) => S(e.target.value)}
+            onValueChange={changeSort}
           >
             <option value="added">По добавлению</option>
-            <option value="cost">Сначала дорогие</option>
-            <option value="date">По дате оплаты</option>
+            {columns.flatMap((c) => ["asc", "desc"].map((direction) => (
+              <option key={c.key + direction} value={c.key + "-" + direction}>{c[direction]}</option>
+            )))}
+            <option value="monthly">По расходам в месяц ↓</option>
           </Select>
         </div>
       )}
-      <div className="table-scroll">
+      <div className={reservedRows ? "table-scroll stable-rows" : "table-scroll"}>
         <table>
           <thead>
             <tr>
-              {[
-                "Сервис",
-                "Категория",
-                "Стоимость",
-                "Следующее списание",
-                "",
-              ].map((h, i) => (
-                <th key={i}>{h}</th>
-              ))}
+              {columns.map((c) => {
+                const active = c.key === key;
+                const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
+                return (
+                  <th key={c.key} scope="col" aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : undefined}>
+                    <button className="sort-heading" type="button" onClick={() =>
+                      changeSort(c.key + (active && direction === "asc" ? "-desc" : "-asc"))
+                    }>
+                      {c.title}<Icon size={14} aria-hidden="true" />
+                    </button>
+                  </th>
+                );
+              })}
+              <th scope="col"><span className="sr">Действия</span></th>
             </tr>
           </thead>
           <tbody>
-            {rows.slice(page * 6, page * 6 + 6).map((s) => (
+            {pageRows.map((s) => (
               <tr key={s.id}>
                 <td>
                   <div className="service-cell">
                     <Logo item={s} catalog={catalog} />
-                    <b>{s.name}</b>
+                    <b title={s.name}>{s.name}</b>
                   </div>
                 </td>
                 <td>
@@ -401,27 +422,25 @@ export function Table({ subs, catalog, onEdit, onAdd }) {
                 </td>
               </tr>
             ))}
+            {emptySlots > 0 && (
+              <tr className="page-spacer" aria-hidden={rows.length ? true : undefined}>
+                <td colSpan={columns.length + 1} style={{ "--empty-rows": emptySlots }}>
+                  {!rows.length && <span className="no-matches" role="status">Подписок по этому запросу нет.</span>}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
-      {!rows.length && (
+      {!subs.length && (
         <div className="empty-text">
-          {subs.length
-            ? "Подписок по этому запросу нет."
-            : "Добавьте первую подписку, чтобы видеть расходы и даты платежей."}
-          {!subs.length && (
-            <button className="textbtn" onClick={onAdd}>
-              Добавить подписку
-            </button>
-          )}
+          Добавьте первую подписку, чтобы видеть расходы и даты платежей.
+          <button className="textbtn" onClick={onAdd}>Добавить подписку</button>
         </div>
       )}
-      {rows.length > 6 && (
+      {subs.length > pageSize && (
         <div className="pagination">
-          <small>
-            {page * 6 + 1}–{Math.min(page * 6 + 6, rows.length)} из{" "}
-            {rows.length}
-          </small>
+          <small>{rows.length ? (start + 1) + "–" + (start + pageRows.length) + " из " + rows.length : "Найдено: 0"}</small>
           <button
             className="iconbtn"
             aria-label="Предыдущая страница"
@@ -433,7 +452,7 @@ export function Table({ subs, catalog, onEdit, onAdd }) {
           <button
             className="iconbtn"
             aria-label="Следующая страница"
-            disabled={page * 6 + 6 >= rows.length}
+            disabled={start + pageSize >= rows.length}
             onClick={() => P(page + 1)}
           >
             <ChevronRight size={17} />
@@ -443,7 +462,7 @@ export function Table({ subs, catalog, onEdit, onAdd }) {
     </section>
   );
 }
-export function Analysis({ subs, catalog, account }) {
+export function Analysis({ subs, catalog, account, onPeriodChange }) {
   const [annual, A] = useState(false),
     factor = annual ? 12 : 1;
   const sorted = [...subs].sort((a, b) => monthly(b) - monthly(a)),
@@ -479,48 +498,51 @@ export function Analysis({ subs, catalog, account }) {
   return (
     <>
       <div className="analysis-switch">
-        <div className="seg">
-          <button className={!annual ? "active" : ""} onClick={() => A(false)}>
+        <div className="seg" data-guide="period">
+          <button className={!annual ? "active" : ""} aria-pressed={!annual} onClick={() => { A(false); onPeriodChange?.(null); }}>
             Месяц
           </button>
-          <button className={annual ? "active" : ""} onClick={() => A(true)}>
+          <button className={annual ? "active" : ""} aria-pressed={annual} onClick={() => { A(true); onPeriodChange?.(total * 12); }}>
             Год
           </button>
         </div>
       </div>
       <div className="analysis-grid">
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Расходы по категориям</h2>
-          </div>
-          <div className="donut-wrap">
-            <div
-              className="donut"
-              style={{
-                background: stops
-                  ? "conic-gradient(" + stops + ")"
-                  : "var(--border)",
-              }}
-            >
-              <div>
-                <small>{annual ? "За год" : "За месяц"}</small>
-                <b>{money(total * factor)}</b>
+        <div className="analysis-summary">
+          <section className="panel category-panel">
+            <div className="panel-head">
+              <h2>Расходы по категориям</h2>
+            </div>
+            <div className="donut-wrap">
+              <div
+                className="donut"
+                style={{
+                  background: stops
+                    ? "conic-gradient(" + stops + ")"
+                    : "var(--border)",
+                }}
+              >
+                <div>
+                  <small>{annual ? "За год" : "За месяц"}</small>
+                  <b>{money(total * factor)}</b>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="cat-list">
-            {cats.map((c) => (
-              <div key={c.name}>
-                <span>
-                  <i style={{ background: c.color }} />
-                  {c.name}
-                </span>
-                <b>{money(c.val * factor)}</b>
-                <small>{Math.round((c.val / total) * 100)}%</small>
-              </div>
-            ))}
-          </div>
-        </section>
+            <div className="cat-list">
+              {cats.map((c) => (
+                <div key={c.name}>
+                  <span>
+                    <i style={{ background: c.color }} />
+                    {c.name}
+                  </span>
+                  <b>{money(c.val * factor)}</b>
+                  <small>{Math.round((c.val / total) * 100)}%</small>
+                </div>
+              ))}
+            </div>
+          </section>
+          <YearCharges subs={subs} account={account} />
+        </div>
         <section className="panel">
           <div className="panel-head">
             <h2>Подписки по стоимости</h2>
@@ -552,7 +574,6 @@ export function Analysis({ subs, catalog, account }) {
           </div>
         </section>
       </div>
-      <YearCharges subs={subs} account={account} />
     </>
   );
 }
@@ -588,7 +609,7 @@ function YearCharges({ subs, account }) {
         <Select
           aria-label="Год списаний"
           value={year}
-          onChange={(e) => Y(+e.target.value)}
+          onValueChange={(value) => Y(Number(value))}
         >
           {Array.from(
             {

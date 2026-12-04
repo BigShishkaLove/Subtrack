@@ -1,25 +1,17 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
   ChartColumnIncreasing,
   Settings2,
-  PanelLeft,
-  ChevronRight,
   Sun,
   Moon,
   CalendarDays,
   Plus,
-  Menu,
-  X,
   BookOpen,
   UserRound,
-  ChevronsUpDown,
   LogOut,
   Check,
-  Layers,
-  ChevronLeft,
-  Compass,
 } from "lucide-react";
 import { KPIs, Chart, Upcoming, Table, Analysis, Modal, Logo } from "./widgets";
 import { SubscriptionModal, Settings, Auth } from "./forms";
@@ -32,6 +24,7 @@ import {
   demoAccount,
   today,
 } from "./model";
+import Guide, { guideSteps } from "./Guide";
 import "./style.css";
 const pages = [
   ["overview", "Обзор", LayoutDashboard],
@@ -64,15 +57,16 @@ function App() {
     [ready, R] = useState(false),
     [error, E] = useState(""),
     [theme, T] = useState(read("theme", "light")),
-    [drawer, N] = useState(false),
     [modal, M] = useState(null),
     [guide, G] = useState(null),
+    [practiceTotal, setPracticeTotal] = useState(null),
     [notice, F] = useState("");
   const profile = account || demo;
   useEffect(() => {
     const on = () => {
-      P(route());
-      N(false);
+      const next = route();
+      P(next);
+      G((step) => step !== null && guideSteps[step].page !== next ? null : step);
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -115,7 +109,6 @@ function App() {
       if (me) {
         A(me);
         S(await api("subscriptions"));
-        if (!me.onboarded) startGuide();
       } else {
         S(read("demo-items", sample(cat)));
         if (online && !sessionStorage.getItem("subtrack.visited")) {
@@ -133,15 +126,20 @@ function App() {
   function nav(key) {
     P(key);
     location.hash = key;
-    N(false);
     window.scrollTo(0, 0);
+  }
+  function showGuideStep(step) {
+    setPracticeTotal(null);
+    G(step);
+    nav(guideSteps[step].page);
   }
   function startGuide() {
     M(null);
-    G(0);
-    nav("overview");
+    showGuideStep(0);
   }
   async function finishGuide() {
+    G(null);
+    requestAnimationFrame(() => document.getElementById("guide-launch")?.focus({ preventScroll: true }));
     if (account && !account.onboarded) {
       try {
         A(await api("me", "PUT", { ...account, onboarded: true }));
@@ -150,16 +148,19 @@ function App() {
         return;
       }
     }
-    G(null);
-    nav("overview");
   }
-  async function signedIn(a) {
+  async function signedIn(a, action) {
+    if (action === "register") {
+      A(a);
+      S([]);
+      startGuide();
+      return;
+    }
     const items = await api("subscriptions");
     S(items);
     A(a);
     M(null);
     nav("overview");
-    if (!a.onboarded) startGuide();
   }
   async function signOut() {
     try {
@@ -201,203 +202,142 @@ function App() {
     if (account) A(await api("me", "PUT", s));
     else {
       const { newPassword, currentPassword, ...clean } = s;
-      D(clean);
       stash("demo-profile", clean);
+      D(clean);
     }
     F("Настройки сохранены");
   }
-  const current = pages.find((p) => p[0] === page) || pages[0];
-  const guideTexts = [
-    [
-      "Добро пожаловать в Subtrack",
-      "Начните с кнопки «Добавить подписку». Выберите сервис, укажите сумму и дату ближайшего списания.",
-    ],
-    [
-      "Сравните свои расходы",
-      "В аналитике месячные и годовые тарифы приведены к одному периоду. Так проще увидеть самые дорогие сервисы.",
-    ],
-    [
-      "Настройте напоминания",
-      "Выберите, за сколько дней предупреждать об оплате, и подключите почту или мессенджер.",
-    ],
-  ];
   return (
     <div className="shell">
-      <a className="skip" href="#content">
+      <a className="skip" href="#content" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("content").focus();
+      }}>
         Перейти к содержимому
       </a>
-      {drawer && (
-        <button
-          className="shade"
-          aria-label="Закрыть меню"
-          onClick={() => N(false)}
-        />
-      )}
-      <aside className={drawer ? "sidebar opened" : "sidebar"}>
+      <header className="topbar">
         <a className="brand" href="#overview" onClick={() => nav("overview")}>
-          <img src="/mark.svg" alt="" />
-          Subtrack
+          <img className="brand-mark" src="/subtrack-mark.png" alt="Subtrack" />
+          <span className="brand-word" aria-hidden="true" />
         </a>
-        <nav aria-label="Основная навигация">
-          <div className="nav-caption">Рабочее пространство</div>
-          {pages.map(([key, title, I]) => (
-            <button
-              key={key}
-              className={"navitem " + (page === key ? "current" : "")}
-              aria-current={page === key ? "page" : undefined}
-              onClick={() => nav(key)}
-            >
-              <I size={19} />
+        <nav className="page-nav" aria-label="Основная навигация">
+          {pages.map(([key, title, Icon]) => (
+            <button key={key} className="navitem" onClick={() => nav(key)}
+              aria-current={page === key ? "page" : undefined}>
+              <Icon size={17} aria-hidden="true" />
               {title}
             </button>
           ))}
         </nav>
-        <div className="side-bottom">
-          <button className="guide-link" onClick={startGuide}>
-            <BookOpen size={18} />
-            Гид по приложению
+        <div className="toptools">
+          <button id="guide-launch" disabled={!ready} className="iconbtn" aria-label="Гид по приложению" title="Гид по приложению" onClick={startGuide}>
+            <BookOpen size={19} />
           </button>
-          <button
-            className="profile"
-            onClick={() => M({ type: account ? "profile" : "auth" })}
-          >
-            <span className="avatar">
-              {account ? (
-                account.name.slice(0, 1).toUpperCase()
-              ) : (
-                <UserRound size={19} />
-              )}
+          <button className="iconbtn theme"
+            aria-label={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"}
+            title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"}
+            onClick={() => T(theme === "light" ? "dark" : "light")}>
+            {theme === "light" ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
+          <button className="profile" aria-label={"Открыть профиль: " + profile.name}
+            title={profile.name} onClick={() => M({ type: account ? "profile" : "auth" })}>
+            <span className="avatar" aria-hidden="true">
+              {account ? account.name.slice(0, 1).toUpperCase() : <UserRound size={19} />}
             </span>
-            <span>
+            <span className="profile-text">
               <b>{profile.name}</b>
               <small>{account ? "Личный аккаунт" : "Деморежим"}</small>
             </span>
-            <ChevronsUpDown size={15} />
           </button>
         </div>
-      </aside>
-      <div className="main-wrap">
-        <header className="topbar">
-          <div className="bread">
-            <button
-              className="mobile-menu iconbtn"
-              aria-label="Открыть меню"
-              onClick={() => N(true)}
-            >
-              <Menu size={21} />
-            </button>
-            <PanelLeft className="desktop-ico" size={17} />
-            <span>Пространство</span>
-            <ChevronRight size={13} />
-            <b>{current[1]}</b>
-          </div>
-          <div className="toptools">
+      </header>
+      <main id="content" tabIndex={-1}>
+        <div className="page-title">
+          <div>
             <span className="today">
-              <CalendarDays size={16} />
-              {today()
-                .toLocaleDateString("ru-RU", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })
-                .replace(" г.", "")}
+              <CalendarDays size={15} aria-hidden="true" />
+              {today().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }).replace(" г.", "")}
             </span>
-            <i />
-            <button
-              className="iconbtn theme"
-              aria-label={
-                theme === "light"
-                  ? "Включить тёмную тему"
-                  : "Включить светлую тему"
-              }
-              onClick={() => T(theme === "light" ? "dark" : "light")}
-            >
-              {theme === "light" ? <Sun size={19} /> : <Moon size={19} />}
-            </button>
+            <h1>{copy[page][0]}</h1>
+            <p>{copy[page][1]}</p>
           </div>
-        </header>
-        <main id="content">
-          <div className="page-title">
-            <div>
-              <h1>{copy[page][0]}</h1>
-              <p>{copy[page][1]}</p>
-            </div>
-            {page !== "settings" && (
-              <button
-                className="primarybtn"
-                disabled={!ready}
-                onClick={() => M({ type: "add" })}
-              >
-                <Plus size={18} />
-                Добавить подписку
+          {page === "overview" && (
+            <button
+              className="primarybtn"
+              data-guide="add"
+              disabled={!ready}
+              onClick={() => M({ type: "add" })}
+            >
+              <Plus size={18} />
+              Добавить подписку
+            </button>
+          )}
+        </div>
+        {!ready ? (
+          <section className="panel empty-text" role="status">
+            {error || "Загружаем подписки…"}
+            {error && (
+              <button className="textbtn" onClick={init}>
+                Повторить
               </button>
             )}
-          </div>
-          {!ready ? (
-            <section className="panel empty-text" role="status">
-              {error || "Загружаем подписки…"}
-              {error && (
-                <button className="textbtn" onClick={init}>
-                  Повторить
-                </button>
-              )}
-            </section>
-          ) : page === "overview" ? (
-            <>
-              <KPIs subs={subs} />
-              {account && !subs.length && (
-                <section className="panel first">
-                  <h2>Добавьте первую подписку</h2>
-                  <p>Выберите популярный сервис или укажите свой.</p>
-                  <div>
-                    {["spotify", "netflix", "youtube", "yandex-plus"]
-                      .map((id) => catalog.find((c) => c.id === id))
-                      .filter(Boolean)
-                      .map((c) => (
-                        <button
-                          className="borderbtn"
-                          key={c.id}
-                          onClick={() => M({ type: "add", initial: c })}
-                        >
-                          <Logo item={c} catalog={catalog} small />
-                          {c.name}
-                        </button>
-                      ))}
-                  </div>
-                </section>
-              )}
-              <div className="overview-grid">
-                <Chart subs={subs} />
-                <Upcoming
-                  subs={subs}
-                  catalog={catalog}
-                  onShow={() => M({ type: "dates" })}
-                />
-              </div>
-              <Table
+          </section>
+        ) : page === "overview" ? (
+          <>
+            <KPIs subs={subs} />
+            {account && !subs.length && (
+              <section className="panel first">
+                <h2>Добавьте первую подписку</h2>
+                <p>Выберите популярный сервис или укажите свой.</p>
+                <div>
+                  {["spotify", "netflix", "youtube", "yandex-plus"]
+                    .map((id) => catalog.find((c) => c.id === id))
+                    .filter(Boolean)
+                    .map((c) => (
+                      <button
+                        className="borderbtn"
+                        key={c.id}
+                        onClick={() => M({ type: "add", initial: c })}
+                      >
+                        <Logo item={c} catalog={catalog} small />
+                        {c.name}
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
+            <div className="overview-grid">
+              <Chart subs={subs} />
+              <Upcoming
                 subs={subs}
                 catalog={catalog}
-                onAdd={() => M({ type: "add" })}
-                onEdit={(s) => M({ type: "edit", s })}
+                onShow={() => M({ type: "dates" })}
               />
-            </>
-          ) : page === "analytics" ? (
-            <Analysis subs={subs} catalog={catalog} account={account} />
-          ) : (
-            <Settings
-              account={profile}
-              server={server}
-              channels={channels}
-              isDemo={!account}
-              onSave={saveProfile}
-              onAuth={() => M({ type: "auth" })}
-              onGuide={startGuide}
-              theme={theme}
-              onTheme={T}
+            </div>
+            <Table
+              subs={subs}
+              catalog={catalog}
+              onAdd={() => M({ type: "add" })}
+              onEdit={(s) => M({ type: "edit", s })}
             />
-          )}
-        </main>
-      </div>
+          </>
+        ) : page === "analytics" ? (
+          <Analysis subs={subs} catalog={catalog} account={account} onPeriodChange={guideSteps[guide]?.target === "period" ? setPracticeTotal : undefined} />
+        ) : (
+          <Settings
+            account={profile}
+            server={server}
+            channels={channels}
+            isDemo={!account}
+            onSave={saveProfile}
+            onAuth={() => M({ type: "auth" })}
+            onGuide={startGuide}
+            guiding={guideSteps[guide]?.target === "days"}
+            theme={theme}
+            onTheme={T}
+          />
+        )}
+      </main>
       {(modal?.type === "add" || modal?.type === "edit") && (
         <SubscriptionModal
           catalog={catalog}
@@ -438,39 +378,10 @@ function App() {
           </div>
         </Modal>
       )}
-      {guide !== null && (
-        <div className="tour" role="region" aria-label="Гид по приложению">
-          <div className="tour-cap">
-            <Compass size={18} />
-            <span>Гид по приложению · {guide + 1} из 3</span>
-            <button
-              aria-label="Закончить гид"
-              className="iconbtn"
-              onClick={finishGuide}
-            >
-              <X size={15} />
-            </button>
-          </div>
-          <h2>{guideTexts[guide][0]}</h2>
-          <p>{guideTexts[guide][1]}</p>
-          <div className="btnrow">
-            <button className="textbtn" onClick={finishGuide}>
-              Пропустить
-            </button>
-            <button
-              className="primarybtn"
-              onClick={() => {
-                if (guide === 2) finishGuide();
-                else {
-                  G(guide + 1);
-                  nav(pages[guide + 1][0]);
-                }
-              }}
-            >
-              {guide === 2 ? "Начать" : "Далее"}
-            </button>
-          </div>
-        </div>
+      {guide !== null && ready && !modal && page === guideSteps[guide].page && (
+        <Guide key={guide} step={guide} hasSubs={subs.length > 0}
+          annual={practiceTotal !== null} annualTotal={practiceTotal}
+          onStep={showGuideStep} onClose={finishGuide} />
       )}
       {notice && (
         <div role="status" className="toast">

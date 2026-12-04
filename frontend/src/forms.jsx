@@ -14,8 +14,10 @@ import {
   LockKeyhole,
   Download,
   BookOpen,
+  CircleAlert,
 } from "lucide-react";
-import { Logo, Modal, Select } from "./widgets";
+import Select from "./Select";
+import { Logo, Modal } from "./widgets";
 import { api, iso, today, atMonth, categories, money, period } from "./model";
 const featured = [
   "spotify",
@@ -223,7 +225,8 @@ export function SubscriptionModal({
             Категория
             <Select
               value={s.category}
-              onChange={(e) => set("category", e.target.value)}
+              aria-label="Категория"
+              onValueChange={(value) => set("category", value)}
             >
               {categories.map((c) => (
                 <option key={c}>{c}</option>
@@ -313,8 +316,9 @@ export function Auth({ server, onSuccess, onClose }) {
     B(true);
     const data = Object.fromEntries(new FormData(e.target));
     try {
-      const acc = await api(register ? "register" : "login", "POST", data);
-      await onSuccess(acc);
+      const action = register ? "register" : "login";
+      const acc = await api(action, "POST", data);
+      await onSuccess(acc, action);
     } catch (e) {
       E(e.message);
     } finally {
@@ -411,6 +415,40 @@ export function Auth({ server, onSuccess, onClose }) {
     </Modal>
   );
 }
+const settingsHints = {
+  name: "Введите имя профиля.",
+  login: "Введите логин.",
+  newPassword: "Введите не менее 8 символов для нового пароля.",
+  days: "Укажите целое число от 0 до 30.",
+  email: "Укажите электронную почту, например name@example.com.",
+  telegram: "Введите ID чата: от 1 до 20 цифр. Перед цифрами возможен минус.",
+  whatsapp: "Введите номер с кодом страны: от 7 до 15 цифр, без пробелов.",
+};
+
+function SettingsWarning({ id, children }) {
+  return (
+    <span className="settings-warning" id={id} role="alert">
+      <span className="warning-icon" aria-hidden="true"><CircleAlert size={17} /></span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+function SettingsInput({ name, warningField, ...props }) {
+  const invalid = warningField === name;
+  const hintId = "settings-hint-" + name;
+  return (
+    <>
+      <input {...props} name={name} aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? hintId : undefined} />
+      {invalid && <SettingsWarning id={hintId}>{settingsHints[name]}</SettingsWarning>}
+    </>
+  );
+}
+
+const profileFields = new Set(["name", "login", "newPassword", "currentPassword"]);
+const settingsSection = (field) => profileFields.has(field) ? "profile" : "reminders";
+
 export function Settings({
   account,
   server,
@@ -419,90 +457,152 @@ export function Settings({
   onSave,
   onAuth,
   onGuide,
+  guiding,
   theme,
   onTheme,
 }) {
-  const [s, S] = useState(account),
+  const [edits, setEdits] = useState({}),
     [err, E] = useState(""),
+    [warningField, setWarningField] = useState(null),
+    [lastSection, setLastSection] = useState("profile"),
     [busy, B] = useState(false);
-  useEffect(
-    () => S({ ...account, newPassword: "", currentPassword: "" }),
-    [account],
-  );
-  const set = (k, v) => S({ ...s, [k]: v });
+  const s = { ...account, ...edits };
+  const changedFields = Object.entries(edits).filter(([field, value]) => {
+    if (field === "currentPassword") return false;
+    const saved = account[field] ?? (typeof value === "boolean" ? false : "");
+    return value !== saved;
+  });
+  const changedSections = new Set(changedFields.map(([field]) => settingsSection(field)));
+  const hasChanges = changedFields.length > 0;
+  const actionSection = changedSections.has(lastSection) ? lastSection : changedSections.values().next().value;
+  function set(field, value) {
+    setLastSection(settingsSection(field));
+    setEdits((draft) => ({ ...draft, [field]: value }));
+    E("");
+    if (field === warningField + "On" && !value) setWarningField(null);
+  }
   async function submit(e) {
     e.preventDefault();
+    if (!hasChanges || busy) return;
+    const invalid = e.currentTarget.querySelector("input:invalid");
+    if (invalid) {
+      E("");
+      setWarningField(invalid.name);
+      invalid.focus();
+      return;
+    }
+    setWarningField(null);
     B(true);
     E("");
     try {
       await onSave(s);
+      setEdits({});
     } catch (e) {
       E(e.message);
     } finally {
       B(false);
     }
   }
+  const saveAction = (
+    <div className="settings-save">
+      {err && <SettingsWarning>{err}</SettingsWarning>}
+      <button type="submit" disabled={busy} className="primarybtn">
+        {busy ? "Сохранение…" : "Сохранить настройки"}
+      </button>
+    </div>
+  );
   return (
-    <form className="settings form" onSubmit={submit}>
-      <section className="panel">
-        <div className="panel-head">
-          <h2>
-            <UserRound size={19} />
-            Профиль
-          </h2>
-          {isDemo && (
-            <button type="button" className="textbtn" onClick={onAuth}>
-              {server ? "Войти в аккаунт" : "О демоверсии"}
-            </button>
-          )}
-        </div>
-        <div className="settings-content">
-          <div className="formgrid">
-            <label>
-              Имя
-              <input
-                required
-                value={s.name}
-                maxLength={80}
-                onChange={(e) => set("name", e.target.value)}
-              />
-            </label>
-            <label>
-              Логин
-              <input
-                required
-                readOnly={isDemo}
-                value={s.login}
-                onChange={(e) => set("login", e.target.value)}
-              />
-            </label>
-            {!isDemo && (
-              <>
-                <label>
-                  Текущий пароль
-                  <input
-                    autoComplete="current-password"
-                    type="password"
-                    value={s.currentPassword || ""}
-                    onChange={(e) => set("currentPassword", e.target.value)}
-                  />
-                </label>
-                <label>
-                  Новый пароль
-                  <input
-                    autoComplete="new-password"
-                    type="password"
-                    minLength={8}
-                    value={s.newPassword || ""}
-                    onChange={(e) => set("newPassword", e.target.value)}
-                  />
-                </label>
-              </>
+    <form className="settings form" noValidate onSubmit={submit}
+      onInput={(e) => {
+        if (e.target.name === warningField && e.target.validity.valid) setWarningField(null);
+      }}
+    >
+      <div className="settings-column">
+        <section className="panel" inert={busy}>
+          <div className="panel-head">
+            <h2>
+              <UserRound size={19} />
+              Профиль
+            </h2>
+            {isDemo && (
+              <button type="button" className="textbtn" onClick={onAuth}>
+                {server ? "Войти в аккаунт" : "О демоверсии"}
+              </button>
             )}
           </div>
-        </div>
-      </section>
-      <section className="panel">
+          <div className="settings-content">
+            <div className="formgrid">
+              <label>
+                Имя
+                <SettingsInput
+                  name="name"
+                  warningField={warningField}
+                  required
+                  value={s.name}
+                  maxLength={80}
+                  onChange={(e) => set("name", e.target.value)}
+                />
+              </label>
+              <label>
+                Логин
+                <SettingsInput
+                  name="login"
+                  warningField={warningField}
+                  required
+                  readOnly={isDemo}
+                  value={s.login}
+                  onChange={(e) => set("login", e.target.value)}
+                />
+              </label>
+              {!isDemo && (
+                <>
+                  <label>
+                    Текущий пароль
+                    <input
+                      autoComplete="current-password"
+                      type="password"
+                      value={s.currentPassword || ""}
+                      onChange={(e) => set("currentPassword", e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Новый пароль
+                    <SettingsInput
+                      name="newPassword"
+                      warningField={warningField}
+                      autoComplete="new-password"
+                      type="password"
+                      minLength={8}
+                      value={s.newPassword || ""}
+                      onChange={(e) => set("newPassword", e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+          </div>
+          {actionSection === "profile" && saveAction}
+        </section>
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Интерфейс</h2>
+          </div>
+          <div className="settings-content interface">
+            <label>
+              Тема
+              <Select value={theme} aria-label="Тема" onValueChange={onTheme}>
+                <option value="light">Светлая</option>
+                <option value="dark">Тёмная</option>
+              </Select>
+            </label>
+            <button type="button" className="borderbtn" onClick={onGuide}>
+              <BookOpen size={16} />
+              Пройти гид
+            </button>
+          </div>
+        </section>
+      </div>
+      <section className="panel" inert={busy}>
         <div className="panel-head">
           <h2>
             <Bell size={19} />
@@ -512,7 +612,11 @@ export function Settings({
         <div className="settings-content">
           <label>
             За сколько дней до оплаты уведомить
-            <input
+            <SettingsInput
+              name="days"
+              data-guide="days"
+              readOnly={guiding}
+              warningField={warningField}
               type="number"
               value={s.days}
               min="0"
@@ -540,15 +644,19 @@ export function Settings({
                 <b>{title}</b>
                 <input
                   type="checkbox"
-                  className="switch"
+                  className="switch-input sr"
+                  role="switch"
                   checked={s[key + "On"]}
                   onChange={(e) => set(key + "On", e.target.checked)}
                 />
+                <span aria-hidden="true" className="switch-track" />
               </label>
               {s[key + "On"] && (
                 <label>
                   <span className="sr">{placeholder}</span>
-                  <input
+                  <SettingsInput
+                    name={key}
+                    warningField={warningField}
                     aria-label={placeholder}
                     placeholder={placeholder}
                     type={key === "email" ? "email" : "text"}
@@ -573,33 +681,8 @@ export function Settings({
             </div>
           ))}
         </div>
+        {actionSection === "reminders" && saveAction}
       </section>
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Интерфейс</h2>
-        </div>
-        <div className="settings-content interface">
-          <label>
-            Тема
-            <Select value={theme} onChange={(e) => onTheme(e.target.value)}>
-              <option value="light">Светлая</option>
-              <option value="dark">Тёмная</option>
-            </Select>
-          </label>
-          <button type="button" className="borderbtn" onClick={onGuide}>
-            <BookOpen size={16} />
-            Пройти гид
-          </button>
-        </div>
-      </section>
-      {err && (
-        <p className="err" role="alert">
-          {err}
-        </p>
-      )}
-      <button disabled={busy} className="primarybtn">
-        {busy ? "Сохранение…" : "Сохранить настройки"}
-      </button>
     </form>
   );
 }
