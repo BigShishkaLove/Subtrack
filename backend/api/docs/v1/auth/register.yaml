@@ -1,6 +1,6 @@
 post:
   tags: [Авторизация]
-  summary: Регистрация с созданием сессии
+  summary: Регистрация с отправкой кода подтверждения на почту
   requestBody:
     required: true
     content:
@@ -9,11 +9,11 @@ post:
           $ref: "./schemas/registration.yaml"
   responses:
     "200":
-      description: Успешно
+      description: Код подтверждения отправлен на почту
       content:
         application/json:
           schema:
-            $ref: "../account/schemas/account.yaml"
+            $ref: "./schemas/auth-challenge.yaml"
     "400":
       $ref: "../../common/responses/400.yaml"
     "409":

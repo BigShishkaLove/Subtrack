@@ -1,0 +1,26 @@
+post:
+  tags: [Авторизация]
+  summary: Повторная отправка кода подтверждения на почту
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "./schemas/resend-code.yaml"
+  responses:
+    "200":
+      description: Новый код подтверждения отправлен
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas/auth-challenge.yaml"
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "429":
+      $ref: "../../common/responses/429.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"
+    "503":
+      $ref: "../../common/responses/503.yaml"

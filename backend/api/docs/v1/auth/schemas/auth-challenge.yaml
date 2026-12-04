@@ -1,0 +1,21 @@
+type: object
+required: [verificationRequired, challengeToken, email, expiresIn, retryAfter]
+properties:
+  verificationRequired:
+    type: boolean
+    example: true
+  challengeToken:
+    type: string
+    description: Токен сессии подтверждения (64 hex-символа)
+  email:
+    type: string
+    description: Маскированный адрес почты
+    example: iv***@example.com
+  expiresIn:
+    type: integer
+    description: Срок действия кода в секундах
+    example: 900
+  retryAfter:
+    type: integer
+    description: Пауза до повторной отправки кода в секундах
+    example: 60

@@ -23,6 +23,8 @@ func Register(rg *gin.RouterGroup, d Deps) {
 	rg.GET("/health", d.Health.Get)
 	rg.POST("/register", d.Auth.Register)
 	rg.POST("/login", d.Auth.Login)
+	rg.POST("/verify-email", d.Auth.VerifyEmail)
+	rg.POST("/resend-code", d.Auth.ResendCode)
 	rg.GET("/catalog", d.Catalog.Search)
 
 	secured := rg.Group("", middleware.RequireAccount(d.Authenticator))

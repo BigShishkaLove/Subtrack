@@ -15,8 +15,10 @@ import (
 )
 
 type AuthService interface {
-	Register(ctx context.Context, ip string, in domain.Registration) (domain.Session, error)
-	Login(ctx context.Context, ip string, in domain.Credentials) (domain.Session, error)
+	Register(ctx context.Context, ip string, in domain.Registration) (domain.AuthChallenge, error)
+	Login(ctx context.Context, ip string, in domain.Credentials) (domain.AuthResult, error)
+	VerifyEmail(ctx context.Context, ip string, in domain.EmailVerification) (domain.Session, error)
+	ResendCode(ctx context.Context, ip, challengeToken string) (domain.AuthChallenge, error)
 	Logout(ctx context.Context, userID int64, token string) error
 }
 
@@ -35,12 +37,12 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	if !ok {
 		return
 	}
-	session, err := h.auth.Register(c.Request.Context(), c.ClientIP(), req.ToRegistration())
+	ch, err := h.auth.Register(c.Request.Context(), c.ClientIP(), req.ToRegistration())
 	if err != nil {
 		httperr.Abort(c, err)
 		return
 	}
-	h.respond(c, session)
+	c.JSON(http.StatusOK, authdto.NewAuthChallengeResponse(ch))
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
@@ -48,12 +50,42 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	if !ok {
 		return
 	}
-	session, err := h.auth.Login(c.Request.Context(), c.ClientIP(), req.ToCredentials())
+	res, err := h.auth.Login(c.Request.Context(), c.ClientIP(), req.ToCredentials())
+	if err != nil {
+		httperr.Abort(c, err)
+		return
+	}
+	if res.Challenge != nil {
+		c.JSON(http.StatusOK, authdto.NewAuthChallengeResponse(*res.Challenge))
+		return
+	}
+	h.respond(c, *res.Session)
+}
+
+func (h *AuthHandler) VerifyEmail(c *gin.Context) {
+	req, ok := httpx.BindJSON[authdto.VerifyEmailRequest](c)
+	if !ok {
+		return
+	}
+	session, err := h.auth.VerifyEmail(c.Request.Context(), c.ClientIP(), req.ToDomain())
 	if err != nil {
 		httperr.Abort(c, err)
 		return
 	}
 	h.respond(c, session)
+}
+
+func (h *AuthHandler) ResendCode(c *gin.Context) {
+	req, ok := httpx.BindJSON[authdto.ResendCodeRequest](c)
+	if !ok {
+		return
+	}
+	ch, err := h.auth.ResendCode(c.Request.Context(), c.ClientIP(), req.ChallengeToken)
+	if err != nil {
+		httperr.Abort(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, authdto.NewAuthChallengeResponse(ch))
 }
 
 func (h *AuthHandler) Logout(c *gin.Context) {

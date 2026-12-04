@@ -1,0 +1,13 @@
+type: object
+required: [challengeToken, code]
+properties:
+  challengeToken:
+    type: string
+    minLength: 64
+    maxLength: 64
+  code:
+    type: string
+    pattern: "^[0-9]{6}$"
+    minLength: 6
+    maxLength: 6
+    example: "482910"

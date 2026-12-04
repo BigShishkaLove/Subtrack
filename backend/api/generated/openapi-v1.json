@@ -79,7 +79,7 @@
         "tags": [
           "Авторизация"
         ],
-        "summary": "Регистрация с созданием сессии",
+        "summary": "Регистрация с отправкой кода подтверждения на почту",
         "requestBody": {
           "required": true,
           "content": {
@@ -92,11 +92,11 @@
         },
         "responses": {
           "200": {
-            "description": "Успешно",
+            "description": "Код подтверждения отправлен на почту",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/account"
+                  "$ref": "#/components/schemas/auth-challenge"
                 }
               }
             }
@@ -140,11 +140,18 @@
         },
         "responses": {
           "200": {
-            "description": "Успешно",
+            "description": "Успешный вход или запрос подтверждения неподтверждённой почты",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/account"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/account"
+                    },
+                    {
+                      "$ref": "#/components/schemas/auth-challenge"
+                    }
+                  ]
                 }
               }
             }
@@ -157,6 +164,99 @@
           },
           "409": {
             "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/verify-email": {
+      "post": {
+        "tags": [
+          "Авторизация"
+        ],
+        "summary": "Подтверждение почты кодом и создание сессии",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/email-verification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Почта подтверждена, сессия создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/account"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/resend-code": {
+      "post": {
+        "tags": [
+          "Авторизация"
+        ],
+        "summary": "Повторная отправка кода подтверждения на почту",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/resend-code"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Новый код подтверждения отправлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-challenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
           },
           "422": {
             "$ref": "#/components/responses/422"
@@ -620,6 +720,41 @@
           }
         ]
       },
+      "auth-challenge": {
+        "type": "object",
+        "required": [
+          "verificationRequired",
+          "challengeToken",
+          "email",
+          "expiresIn",
+          "retryAfter"
+        ],
+        "properties": {
+          "verificationRequired": {
+            "type": "boolean",
+            "example": true
+          },
+          "challengeToken": {
+            "type": "string",
+            "description": "Токен сессии подтверждения (64 hex-символа)"
+          },
+          "email": {
+            "type": "string",
+            "description": "Маскированный адрес почты",
+            "example": "iv***@example.com"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Срок действия кода в секундах",
+            "example": 900
+          },
+          "retryAfter": {
+            "type": "integer",
+            "description": "Пауза до повторной отправки кода в секундах",
+            "example": 60
+          }
+        }
+      },
       "account": {
         "type": "object",
         "properties": {
@@ -654,6 +789,40 @@
           },
           "onboarded": {
             "type": "boolean"
+          }
+        }
+      },
+      "email-verification": {
+        "type": "object",
+        "required": [
+          "challengeToken",
+          "code"
+        ],
+        "properties": {
+          "challengeToken": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "minLength": 6,
+            "maxLength": 6,
+            "example": "482910"
+          }
+        }
+      },
+      "resend-code": {
+        "type": "object",
+        "required": [
+          "challengeToken"
+        ],
+        "properties": {
+          "challengeToken": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
           }
         }
       },

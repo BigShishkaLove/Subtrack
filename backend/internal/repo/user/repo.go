@@ -48,12 +48,54 @@ func (r *Repo) Account(ctx context.Context, id int64) (domain.Account, error) {
 func (r *Repo) Create(ctx context.Context, reg domain.Registration, passHash, tokenHash string, ttlDays int) (int64, error) {
 	var id int64
 	err := db.Conn(ctx, r.db).QueryRowContext(ctx,
-		"INSERT INTO users(name,login,email,password_hash,token,expires_at) VALUES($1,$2,$3,$4,$5,now()+make_interval(days => $6::int)) RETURNING id",
+		`INSERT INTO users(name,login,email,password_hash,email_verified,token,expires_at)
+		VALUES($1,$2,$3,$4,true,$5,now()+make_interval(days => $6::int)) RETURNING id`,
 		reg.Name, reg.Login, reg.Email, passHash, tokenHash, ttlDays).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert user: %w", db.MapError(err))
 	}
 	return id, nil
+}
+
+func (r *Repo) LoginExists(ctx context.Context, login string) (bool, error) {
+	var exists bool
+	err := db.Conn(ctx, r.db).QueryRowContext(ctx,
+		"SELECT EXISTS(SELECT 1 FROM users WHERE login=$1)", login).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check login exists: %w", err)
+	}
+	return exists, nil
+}
+
+func (r *Repo) AuthUserByLogin(ctx context.Context, login string) (domain.AuthUser, error) {
+	var u domain.AuthUser
+	err := db.Conn(ctx, r.db).QueryRowContext(ctx,
+		"SELECT id,name,login,email,password_hash,email_verified FROM users WHERE login=$1", login).
+		Scan(&u.ID, &u.Name, &u.Login, &u.Email, &u.PassHash, &u.EmailVerified)
+	if errors.Is(err, sql.ErrNoRows) {
+		return u, domain.ErrNotFound
+	}
+	if err != nil {
+		return u, fmt.Errorf("select auth user by login: %w", err)
+	}
+	return u, nil
+}
+
+func (r *Repo) VerifyAndRotateToken(ctx context.Context, id int64, tokenHash string, ttlDays int) error {
+	res, err := db.Conn(ctx, r.db).ExecContext(ctx,
+		"UPDATE users SET email_verified=true,token=$1,expires_at=now()+make_interval(days => $3::int),update_at=now() WHERE id=$2",
+		tokenHash, id, ttlDays)
+	if err != nil {
+		return fmt.Errorf("verify and rotate token: %w", db.MapError(err))
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("verify and rotate token rows: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 // PasswordByLogin возвращает id и хеш пароля пользователя.

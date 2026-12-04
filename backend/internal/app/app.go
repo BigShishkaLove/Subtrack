@@ -61,7 +61,7 @@ func New(ctx context.Context, conf *config.Config) (*App, error) {
 
 	userRepo := userrepo.NewRepo(sqlDB)
 
-	authSvc, err := authsvc.NewService(userRepo, redisClient, conf.Session.TTLDays)
+	authSvc, err := authsvc.NewService(userRepo, redisClient, redisClient, notifiers.Email, conf.Session.TTLDays)
 	if err != nil {
 		_ = dbClient.Close()
 		_ = redisClient.Close()

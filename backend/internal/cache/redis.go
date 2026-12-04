@@ -2,7 +2,9 @@ package cache
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"subtrack/internal/domain"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -27,7 +29,15 @@ func (r *Redis) Close() error { return r.client.Close() }
 func (r *Redis) PingContext(ctx context.Context) error { return r.client.Ping(ctx).Err() }
 
 func (r *Redis) Get(ctx context.Context, key string) ([]byte, error) {
-	return r.client.Get(ctx, key).Bytes()
+	b, err := r.client.Get(ctx, key).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, domain.ErrNotFound
+	}
+	return b, err
+}
+
+func (r *Redis) Delete(ctx context.Context, key string) error {
+	return r.client.Del(ctx, key).Err()
 }
 
 func (r *Redis) Set(ctx context.Context, key string, value []byte, ttl time.Duration) error {

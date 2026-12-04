@@ -23,6 +23,10 @@ paths:
     $ref: "./docs/v1/auth/register.yaml"
   /v1/login:
     $ref: "./docs/v1/auth/login.yaml"
+  /v1/verify-email:
+    $ref: "./docs/v1/auth/verify-email.yaml"
+  /v1/resend-code:
+    $ref: "./docs/v1/auth/resend-code.yaml"
   /v1/logout:
     $ref: "./docs/v1/auth/logout.yaml"
 

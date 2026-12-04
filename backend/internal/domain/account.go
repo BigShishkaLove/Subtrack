@@ -36,3 +36,31 @@ type Session struct {
 	UserID int64
 	Token  string
 }
+
+// AuthChallenge — состояние подтверждения почты по одноразовому коду.
+type AuthChallenge struct {
+	ChallengeToken string
+	Email          string
+	ExpiresIn      int
+	RetryAfter     int
+}
+
+// AuthResult — результат входа: готовая сессия или запрос кода подтверждения.
+type AuthResult struct {
+	Session   *Session
+	Challenge *AuthChallenge
+}
+
+type EmailVerification struct {
+	ChallengeToken string
+	Code           string
+}
+
+type AuthUser struct {
+	ID            int64
+	Name          string
+	Login         string
+	Email         string
+	PassHash      string
+	EmailVerified bool
+}

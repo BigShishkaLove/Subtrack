@@ -18,6 +18,7 @@ var (
 	ErrServiceNotFound      = errors.New("service not found")
 	ErrTooManyRequests      = errors.New("too many requests")
 	ErrUnavailable          = errors.New("service unavailable")
+	ErrCodeExpired          = errors.New("verification code expired")
 )
 
 type FieldError struct {

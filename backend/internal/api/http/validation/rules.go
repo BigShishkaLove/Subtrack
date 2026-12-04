@@ -36,6 +36,10 @@ func messageFor(fe validator.FieldError) string {
 		return "Значение меньше допустимого (" + fe.Param() + ")"
 	case "max":
 		return "Значение больше допустимого (" + fe.Param() + ")"
+	case "len":
+		return "Длина должна быть ровно " + fe.Param()
+	case "numeric":
+		return "Допустимы только цифры"
 	default:
 		return "Некорректное значение"
 	}

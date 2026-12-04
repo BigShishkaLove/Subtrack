@@ -29,6 +29,7 @@ var sentinelRules = []rule{
 	{domain.ErrServiceNotFound, http.StatusUnprocessableEntity, CodeValidationFailed, "Сервис не найден"},
 	{domain.ErrTooManyRequests, http.StatusTooManyRequests, CodeTooManyRequests, "Слишком много попыток. Попробуйте через 5 минут"},
 	{domain.ErrUnavailable, http.StatusServiceUnavailable, CodeUnavailable, "Сервис временно недоступен"},
+	{domain.ErrCodeExpired, http.StatusBadRequest, CodeBadRequest, "Срок действия кода истёк. Запросите новый код"},
 }
 
 func Resolve(err error) *Error {

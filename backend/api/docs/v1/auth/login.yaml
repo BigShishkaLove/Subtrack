@@ -9,11 +9,13 @@ post:
           $ref: "./schemas/credentials.yaml"
   responses:
     "200":
-      description: Успешно
+      description: Успешный вход или запрос подтверждения неподтверждённой почты
       content:
         application/json:
           schema:
-            $ref: "../account/schemas/account.yaml"
+            oneOf:
+              - $ref: "../account/schemas/account.yaml"
+              - $ref: "./schemas/auth-challenge.yaml"
     "400":
       $ref: "../../common/responses/400.yaml"
     "401":
