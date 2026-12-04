@@ -12,13 +12,14 @@ import {
   Bell,
   Check,
   LockKeyhole,
-  Download,
+  Eye,
+  EyeOff,
   BookOpen,
   CircleAlert,
 } from "lucide-react";
 import Select from "./Select";
 import { Logo, Modal } from "./widgets";
-import { api, iso, today, atMonth, categories, money, period } from "./model";
+import { api, iso, today, atMonth, categories, money, period, hosted } from "./model";
 const featured = [
   "spotify",
   "netflix",
@@ -28,7 +29,7 @@ const featured = [
   "icloud",
   "yandex-plus",
 ];
-export function CatalogPicker({ catalog, server, onPick }) {
+export function CatalogPicker({ catalog, onPick }) {
   const [q, Q] = useState(""),
     [results, R] = useState(null),
     [error, E] = useState("");
@@ -36,7 +37,7 @@ export function CatalogPicker({ catalog, server, onPick }) {
     let stale = false;
     R(null);
     E("");
-    if (!server || !q.trim()) return;
+    if (!q.trim()) return;
     const t = setTimeout(
       () =>
         api("catalog?q=" + encodeURIComponent(q.trim()))
@@ -52,13 +53,9 @@ export function CatalogPicker({ catalog, server, onPick }) {
       stale = true;
       clearTimeout(t);
     };
-  }, [q, server]);
+  }, [q]);
   const items = q.trim()
-    ? server
-      ? results
-      : catalog.filter((c) =>
-          c.name.toLowerCase().includes(q.trim().toLowerCase()),
-        )
+    ? results
     : [
         ...featured
           .map((id) => catalog.find((c) => c.id === id))
@@ -119,7 +116,6 @@ export function SubscriptionModal({
   edit,
   initial,
   catalog,
-  server,
   onSave,
   onRemove,
   onClose,
@@ -191,7 +187,6 @@ export function SubscriptionModal({
       ) : !s ? (
         <CatalogPicker
           catalog={catalog}
-          server={server}
           onPick={(c) => S(blank(c))}
         />
       ) : (
@@ -306,113 +301,77 @@ export function SubscriptionModal({
     </Modal>
   );
 }
-export function Auth({ server, onSuccess, onClose }) {
-  const [register, R] = useState(false),
-    [err, E] = useState(""),
-    [busy, B] = useState(false);
-  async function submit(e) {
-    e.preventDefault();
-    E("");
-    B(true);
-    const data = Object.fromEntries(new FormData(e.target));
+export function Auth({ checking, error, onRetry, onSuccess }) {
+  const [register, setRegister] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    setMessage("");
+    setBusy(true);
     try {
       const action = register ? "register" : "login";
-      const acc = await api(action, "POST", data);
-      await onSuccess(acc, action);
+      const user = await api(action, "POST", data);
+      onSuccess(user, action);
     } catch (e) {
-      E(e.message);
+      setMessage(e instanceof TypeError ? "Сервер недоступен. Попробуйте ещё раз." : e.message);
     } finally {
-      B(false);
+      setBusy(false);
     }
   }
   return (
-    <Modal
-      title={
-        !server
-          ? "Демоверсия Subtrack"
-          : register
-            ? "Создать аккаунт"
-            : "Войти в Subtrack"
-      }
-      onClose={onClose}
-    >
-      {!server ? (
-        <>
-          <p>
-            В этом режиме изменения сохраняются в текущем браузере. Для личных
-            аккаунтов и отправки напоминаний запустите полную версию через
-            Docker Compose.
-          </p>
-          <a className="primarybtn" href="/subtrack.zip" download>
-            <Download size={17} />
-            Скачать проект
-          </a>
-        </>
-      ) : (
-        <form className="form" onSubmit={submit}>
-          {register && (
-            <>
-              <label>
-                Имя
-                <input
-                  name="name"
-                  autoComplete="name"
-                  required
-                  maxLength={80}
-                />
-              </label>
-              <label>
-                Электронная почта
-                <input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  required
-                />
-              </label>
-            </>
-          )}
-          <label>
-            Логин
-            <input
-              name="login"
-              autoComplete="username"
-              required
-              minLength={3}
-              maxLength={80}
-            />
-          </label>
-          <label>
-            Пароль
-            <input
-              type="password"
-              name="password"
-              autoComplete={register ? "new-password" : "current-password"}
-              required
-              minLength={register ? 8 : 1}
-            />
-          </label>
-          {err && (
-            <p className="err" role="alert">
-              {err}
-            </p>
-          )}
-          <button className="primarybtn full" disabled={busy}>
-            {busy ? "Подождите…" : register ? "Создать аккаунт" : "Войти"}
-          </button>
-          <button
-            type="button"
-            className="textbtn center"
-            onClick={() => {
-              R(!register);
-              E("");
-            }}
-          >
-            {register ? "Уже есть аккаунт? Войти" : "Создать новый аккаунт"}
-          </button>
-        </form>
-      )}
-    </Modal>
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <div className="brand auth-brand">
+          <img className="brand-mark" src="/subtrack-mark.png" alt="Subtrack" />
+          <span className="brand-word" aria-hidden="true" />
+        </div>
+        <h1 id="auth-title">{register ? "Создать аккаунт" : "Войти в Subtrack"}</h1>
+        {checking ? (
+          <div className="auth-state">
+            <p role="status">{error || "Проверяем вход…"}</p>
+            {error && <button className="borderbtn" onClick={onRetry}>Повторить</button>}
+          </div>
+        ) : hosted ? (
+          <>
+            <p>Войдите, чтобы открыть свои подписки и ближайшие списания.</p>
+            <a className="primarybtn full" href="/signin-with-chatgpt?return_to=%2F" target="_top">Войти через ChatGPT</a>
+          </>
+        ) : (
+          <>
+            <p>{register ? "Добавьте свои подписки и следите за датами списаний." : "Ваши подписки, расходы и ближайшие списания."}</p>
+            <form key={register ? "register" : "login"} className="form" onSubmit={submit}>
+              {register && <>
+                <label>Имя<input name="name" autoComplete="name" required maxLength={80} /></label>
+                <label>Электронная почта<input type="email" name="email" autoComplete="email" required /></label>
+              </>}
+              <label>Логин<input name="login" autoComplete="username" required minLength={3} maxLength={80} /></label>
+              <label htmlFor="auth-password">Пароль</label>
+              <div className="auth-password">
+                <input id="auth-password" type={visible ? "text" : "password"} name="password"
+                  autoComplete={register ? "new-password" : "current-password"} required
+                  minLength={register ? 8 : 1} aria-describedby={register ? "password-hint" : undefined} />
+                <button type="button" className="iconbtn" aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+                  onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+              </div>
+              {register && <small id="password-hint">От 8 символов, до 72 байт.</small>}
+              {message && <p className="err" role="alert">{message}</p>}
+              <button className="primarybtn full" disabled={busy}>
+                {busy ? "Подождите…" : register ? "Создать аккаунт" : "Войти"}
+              </button>
+              <button type="button" className="textbtn center" disabled={busy} onClick={() => {
+                setRegister(!register);
+                setVisible(false);
+                setMessage("");
+              }}>{register ? "Уже есть аккаунт? Войти" : "Создать аккаунт"}</button>
+            </form>
+          </>
+        )}
+      </section>
+    </main>
   );
 }
 const settingsHints = {
@@ -451,11 +410,8 @@ const settingsSection = (field) => profileFields.has(field) ? "profile" : "remin
 
 export function Settings({
   account,
-  server,
   channels,
-  isDemo,
   onSave,
-  onAuth,
   onGuide,
   guiding,
   theme,
@@ -524,11 +480,6 @@ export function Settings({
               <UserRound size={19} />
               Профиль
             </h2>
-            {isDemo && (
-              <button type="button" className="textbtn" onClick={onAuth}>
-                {server ? "Войти в аккаунт" : "О демоверсии"}
-              </button>
-            )}
           </div>
           <div className="settings-content">
             <div className="formgrid">
@@ -549,12 +500,12 @@ export function Settings({
                   name="login"
                   warningField={warningField}
                   required
-                  readOnly={isDemo}
+                  readOnly={hosted}
                   value={s.login}
                   onChange={(e) => set("login", e.target.value)}
                 />
               </label>
-              {!isDemo && (
+              {!hosted && (
                 <>
                   <label>
                     Текущий пароль
@@ -627,12 +578,6 @@ export function Settings({
               }
             />
           </label>
-          {isDemo && (
-            <small>
-              В деморежиме настройки сохраняются в браузере. Отправка доступна в
-              личном аккаунте.
-            </small>
-          )}
           {[
             ["email", "Электронная почта", Mail, "mail@example.com"],
             ["telegram", "Telegram", Send, "Числовой ID чата"],
@@ -671,7 +616,7 @@ export function Settings({
                     required
                     onChange={(e) => set(key, e.target.value)}
                   />
-                  {!isDemo && !channels?.[key] && (
+                  {!channels?.[key] && (
                     <small>
                       Для отправки подключите канал в конфигурации сервера.
                     </small>

@@ -9,21 +9,12 @@ import {
   CalendarDays,
   Plus,
   BookOpen,
-  UserRound,
   LogOut,
   Check,
 } from "lucide-react";
 import { KPIs, Chart, Upcoming, Table, Analysis, Modal, Logo } from "./widgets";
 import { SubscriptionModal, Settings, Auth } from "./forms";
-import {
-  api,
-  sample,
-  archiveDemo,
-  read,
-  stash,
-  demoAccount,
-  today,
-} from "./model";
+import { api, read, stash, today, hosted } from "./model";
 import Guide, { guideSteps } from "./Guide";
 import "./style.css";
 const pages = [
@@ -47,21 +38,73 @@ const route = () =>
     ? location.hash.slice(1)
     : "overview";
 function App() {
-  const [page, P] = useState(route),
+  const [session, setSession] = useState(undefined);
+  const [attempt, retry] = useState(0);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    document.documentElement.dataset.theme = read("theme", "light");
+    let active = true;
+    const lock = () => {
+      active = false;
+      setSession(null);
+      setError("");
+    };
+    const recheck = () => {
+      active = false;
+      setSession(undefined);
+      retry(n => n + 1);
+    };
+    const onStorage = e => { if (e.key === "subtrack.session-change") recheck(); };
+    const onRestore = e => { if (e.persisted) recheck(); };
+    window.addEventListener("subtrack:expired", lock);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onRestore);
+    setError("");
+    api("me").then(user => {
+      if (active) setSession({ user, firstVisit: !!user.firstVisit });
+    }).catch(e => {
+      if (!active) return;
+      if (e.status === 401) setSession(null);
+      else setError("Не удалось проверить вход. Проверьте соединение и попробуйте снова.");
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("subtrack:expired", lock);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onRestore);
+    };
+  }, [attempt]);
+  function signedIn(user, action) {
+    setSession({ user, firstVisit: action === "register" });
+    localStorage.setItem("subtrack.session-change", String(Date.now()));
+  }
+  async function signOut() {
+    if (hosted) {
+      window.location.assign("/signout-with-chatgpt?return_to=%2F");
+      return;
+    }
+    await api("logout", "POST");
+    setSession(null);
+    localStorage.setItem("subtrack.session-change", String(Date.now()));
+  }
+  if (!session) return <Auth checking={session === undefined} error={error}
+    onRetry={() => retry(n => n + 1)} onSuccess={signedIn} />;
+  return <Workspace key={session.user.login} initial={session} onSignOut={signOut} />;
+}
+
+function Workspace({ initial, onSignOut }) {
+  const [page, P] = useState(initial.firstVisit ? "overview" : route),
     [catalog, C] = useState([]),
     [subs, S] = useState([]),
-    [account, A] = useState(null),
-    [demo, D] = useState(read("demo-profile", demoAccount)),
-    [server, V] = useState(false),
+    [account, A] = useState(initial.user),
     [channels, H] = useState({}),
     [ready, R] = useState(false),
     [error, E] = useState(""),
     [theme, T] = useState(read("theme", "light")),
     [modal, M] = useState(null),
-    [guide, G] = useState(null),
+    [guide, G] = useState(initial.firstVisit ? 0 : null),
     [practiceTotal, setPracticeTotal] = useState(null),
     [notice, F] = useState("");
-  const profile = account || demo;
   useEffect(() => {
     const on = () => {
       const next = route();
@@ -81,46 +124,21 @@ function App() {
     return () => clearTimeout(t);
   }, [notice]);
   useEffect(() => {
+    if (initial.firstVisit) nav("overview");
     init();
   }, []);
   async function init() {
+    E("");
     try {
-      E("");
-      let online = !import.meta.env.VITE_STATIC_DEMO,
-        health;
-      if (online) {
-        health = await api("health");
-        if (!health.ok) throw new Error("Сервер недоступен");
-        H(health);
-      }
-      V(online);
-      const cat = online
-        ? await api("catalog")
-        : await (await fetch("/catalog.json")).json();
-      C(cat);
-      let me = null;
-      if (online) {
-        try {
-          me = await api("me");
-        } catch (e) {
-          if (e.status !== 401) throw e;
-        }
-      }
-      if (me) {
-        A(me);
-        S(await api("subscriptions"));
-      } else {
-        S(read("demo-items", sample(cat)));
-        if (online && !sessionStorage.getItem("subtrack.visited")) {
-          M({ type: "auth" });
-          sessionStorage.setItem("subtrack.visited", "1");
-        }
-      }
+      const [health, services, items] = await Promise.all([
+        api("health"), api("catalog"), api("subscriptions"),
+      ]);
+      H(health);
+      C(services);
+      S(items);
       R(true);
-    } catch (e) {
-      E(
-        "Не удалось загрузить данные. Проверьте соединение и повторите попытку.",
-      );
+    } catch {
+      E("Не удалось загрузить данные. Проверьте соединение и повторите попытку.");
     }
   }
   function nav(key) {
@@ -137,10 +155,10 @@ function App() {
     M(null);
     showGuideStep(0);
   }
-  async function finishGuide() {
+    async function finishGuide() {
     G(null);
     requestAnimationFrame(() => document.getElementById("guide-launch")?.focus({ preventScroll: true }));
-    if (account && !account.onboarded) {
+    if (!account.onboarded) {
       try {
         A(await api("me", "PUT", { ...account, onboarded: true }));
       } catch (e) {
@@ -149,62 +167,26 @@ function App() {
       }
     }
   }
-  async function signedIn(a, action) {
-    if (action === "register") {
-      A(a);
-      S([]);
-      startGuide();
-      return;
-    }
-    const items = await api("subscriptions");
-    S(items);
-    A(a);
-    M(null);
-    nav("overview");
-  }
   async function signOut() {
     try {
-      await api("logout", "POST");
-      A(null);
-      S(read("demo-items", sample(catalog)));
-      M(null);
-      nav("overview");
-      F("Вы вышли из аккаунта");
+      await onSignOut();
     } catch (e) {
       F(e.message);
     }
   }
-  function storeSubs(next) {
-    S(next);
-    if (!account) stash("demo-items", next);
-  }
   async function save(s) {
-    if (!account && s.id) archiveDemo(subs.find((v) => v.id === s.id));
-    const saved = account
-      ? await api(
-          "subscriptions" + (s.id ? "/" + s.id : ""),
-          s.id ? "PUT" : "POST",
-          s,
-        )
-      : { ...s, id: s.id || Date.now() };
-    storeSubs(
-      s.id ? subs.map((v) => (v.id === s.id ? saved : v)) : [...subs, saved],
-    );
+    const saved = await api("subscriptions" + (s.id ? "/" + s.id : ""),
+      s.id ? "PUT" : "POST", s);
+    S(items => s.id ? items.map(v => v.id === s.id ? saved : v) : [...items, saved]);
     F(s.id ? "Изменения сохранены" : "Подписка добавлена");
   }
   async function remove(id) {
-    if (!account) archiveDemo(subs.find((v) => v.id === id));
-    if (account) await api("subscriptions/" + id, "DELETE");
-    storeSubs(subs.filter((s) => s.id !== id));
+    await api("subscriptions/" + id, "DELETE");
+    S(items => items.filter(s => s.id !== id));
     F("Подписка удалена");
   }
   async function saveProfile(s) {
-    if (account) A(await api("me", "PUT", s));
-    else {
-      const { newPassword, currentPassword, ...clean } = s;
-      stash("demo-profile", clean);
-      D(clean);
-    }
+    A(await api("me", "PUT", s));
     F("Настройки сохранены");
   }
   return (
@@ -239,14 +221,14 @@ function App() {
             onClick={() => T(theme === "light" ? "dark" : "light")}>
             {theme === "light" ? <Sun size={19} /> : <Moon size={19} />}
           </button>
-          <button className="profile" aria-label={"Открыть профиль: " + profile.name}
-            title={profile.name} onClick={() => M({ type: account ? "profile" : "auth" })}>
+          <button className="profile" aria-label={"Открыть профиль: " + account.name}
+            title={account.name} onClick={() => M({ type: "profile" })}>
             <span className="avatar" aria-hidden="true">
-              {account ? account.name.slice(0, 1).toUpperCase() : <UserRound size={19} />}
+              {account.name.slice(0, 1).toUpperCase()}
             </span>
             <span className="profile-text">
-              <b>{profile.name}</b>
-              <small>{account ? "Личный аккаунт" : "Деморежим"}</small>
+              <b>{account.name}</b>
+              <small>Личный аккаунт</small>
             </span>
           </button>
         </div>
@@ -285,7 +267,7 @@ function App() {
         ) : page === "overview" ? (
           <>
             <KPIs subs={subs} />
-            {account && !subs.length && (
+            {!subs.length && (
               <section className="panel first">
                 <h2>Добавьте первую подписку</h2>
                 <p>Выберите популярный сервис или укажите свой.</p>
@@ -325,12 +307,9 @@ function App() {
           <Analysis subs={subs} catalog={catalog} account={account} onPeriodChange={guideSteps[guide]?.target === "period" ? setPracticeTotal : undefined} />
         ) : (
           <Settings
-            account={profile}
-            server={server}
+            account={account}
             channels={channels}
-            isDemo={!account}
             onSave={saveProfile}
-            onAuth={() => M({ type: "auth" })}
             onGuide={startGuide}
             guiding={guideSteps[guide]?.target === "days"}
             theme={theme}
@@ -341,7 +320,6 @@ function App() {
       {(modal?.type === "add" || modal?.type === "edit") && (
         <SubscriptionModal
           catalog={catalog}
-          server={server}
           initial={modal.initial}
           edit={modal.s}
           onSave={save}
@@ -353,9 +331,6 @@ function App() {
         <Modal title="Расписание списаний" onClose={() => M(null)}>
           <Upcoming subs={subs} catalog={catalog} all />
         </Modal>
-      )}
-      {modal?.type === "auth" && (
-        <Auth server={server} onSuccess={signedIn} onClose={() => M(null)} />
       )}
       {modal?.type === "profile" && (
         <Modal title={account.name} onClose={() => M(null)}>

@@ -37,7 +37,6 @@ import {
   monthly,
   categories,
   api,
-  demoYear,
 } from "./model";
 export function Logo({ item, catalog, small = false }) {
   const c = catalog.find((c) => c.id === (item.service || item.id)),
@@ -587,10 +586,6 @@ function YearCharges({ subs, account }) {
     let stale = false;
     E("");
     A(null);
-    if (!account) {
-      A(demoYear(subs, year));
-      return;
-    }
     api("charges?year=" + year)
       .then((v) => {
         if (!stale) A(v);
