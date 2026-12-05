@@ -1,0 +1,40 @@
+.year-note {
+  font-size: 0.83rem;
+  margin: 10px 0 20px;
+}
+.year-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  overflow: auto;
+  gap: 8px;
+}
+.year-chart > div {
+  flex: 1;
+  min-width: 37px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.year-chart i {
+  display: block;
+  width: 60%;
+  max-width: 48px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bars);
+}
+.year-chart span,
+.year-chart small {
+  font-size: 0.69rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.year-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.86rem;
+}
