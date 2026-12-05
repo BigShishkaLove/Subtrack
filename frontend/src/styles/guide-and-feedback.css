@@ -1,0 +1,107 @@
+.guide-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  animation: guide-appear 90ms ease-out both;
+}
+.guide-layer.leaving { animation: guide-leave 90ms ease-in both; }
+.guide-ring {
+  position: fixed;
+  border: 2px solid #7295ff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 100vmax rgb(13 23 48 / 52%);
+}
+.guide-card {
+  position: fixed;
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: min(352px, calc(100vw - 24px));
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 12px 40px rgb(8 19 44 / 24%);
+}
+.guide-welcome {
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  pointer-events: auto;
+  background: rgb(13 23 48 / 52%);
+}
+.guide-welcome .guide-card {
+  position: relative;
+  width: min(390px, 100%);
+  max-height: calc(100dvh - 28px);
+  padding: clamp(18px, 4vw, 26px);
+}
+.guide-brand { width: 42px; height: auto; }
+.guide-welcome .guide-actions { margin-top: 20px; }
+.guide-meta, .guide-actions, .guide-progress { display: flex; align-items: center; }
+.guide-meta { gap: 8px; color: var(--muted); font-size: .81rem; font-weight: 550; }
+.guide-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--blue);
+  background: var(--tint);
+}
+.guide-meta .iconbtn { margin-left: auto; }
+.guide-card h2 { margin: 14px 0 6px; outline: none; }
+.guide-card p { color: var(--muted); font-size: .9rem; }
+.guide-progress { gap: 5px; margin: 17px 0; }
+.guide-progress i { flex: 1; height: 3px; border-radius: 4px; background: var(--border); }
+.guide-progress .filled { background: var(--blue); }
+.guide-actions { justify-content: flex-end; gap: 8px; }
+.guide-actions .primarybtn { padding: 10px 16px; }
+@keyframes guide-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes guide-leave { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .guide-layer, .guide-layer.leaving { animation: none; }
+}
+@media (max-width: 720px) {
+  .shell:has(.guide-layer) main { padding-bottom: calc(30px + var(--guide-space, 0px)); }
+  .guide-card { border-radius: 18px; padding: 15px 16px; }
+  .guide-card h2 { margin-top: 9px; }
+  .guide-progress { margin: 12px 0; }
+}
+.toast {
+  z-index: 36;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 9px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.87rem;
+}
+.toast svg {
+  color: var(--blue);
+}
+.locked {
+  overflow: hidden;
+}
+.sr,
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.skip:focus {
+  position: fixed;
+  background: var(--paper);
+  z-index: 25;
+  padding: 10px;
+}
+.settings .interface > label {
+  inline-size: min(10rem, 100%);
+}
