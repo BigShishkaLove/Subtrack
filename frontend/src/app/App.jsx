@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { read } from "../services/preferences.js";
+import { useTheme } from "./useTheme.js";
 import { api, hosted } from "../services/api.js";
 import { Auth } from "../features/auth/Auth.jsx";
 import { Workspace } from "./Workspace.jsx";
 
 export function App() {
+  const theme = useTheme();
   const [session, setSession] = useState(undefined);
   const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
-    document.documentElement.dataset.theme = read("theme", "light");
     let active = true;
     const lock = () => {
       active = false;
@@ -56,5 +56,5 @@ export function App() {
   }
   if (!session) return <Auth checking={session === undefined} error={error}
     onRetry={() => retry(n => n + 1)} onSuccess={signedIn} />;
-  return <Workspace key={session.user.login} initial={session} onSignOut={signOut} />;
+  return <Workspace key={session.user.login} initial={session} theme={theme} onSignOut={signOut} />;
 }

@@ -67,7 +67,7 @@ export function CredentialsForm({ register, visible, busy, message, submit, togg
           </button>
         </div>
         {register && (
-            <small id="password-hint">От 8 символов, до 72 байт.</small>
+            <small id="password-hint">Используйте не менее 8 символов.</small>
         )}
         {message && (
             <p className="err" role="alert">

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { CalendarDays, Check, LogOut, Plus, Settings2 } from "lucide-react";
 import { today } from "../domain/dates.js";
-import { read, stash } from "../services/preferences.js";
 import { api } from "../services/api.js";
 import { Modal } from "../ui/Modal.jsx";
 import { Upcoming } from "../features/overview/Upcoming.jsx";
@@ -15,9 +14,8 @@ import { Header } from "./Header.jsx";
 import { Overview } from "../features/overview/Overview.jsx";
 import { useWorkspaceData } from "./useWorkspaceData.js";
 
-export function Workspace({ initial, onSignOut }) {
+export function Workspace({ initial, theme, onSignOut }) {
   const [page, setPage] = useState(initial.firstVisit ? "overview" : route),
-    [theme, setTheme] = useState(() => read("theme", "light")),
     [modal, setModal] = useState(null),
     [guide, setGuide] = useState(initial.firstVisit ? 0 : null),
     [practiceTotal, setPracticeTotal] = useState(null),
@@ -32,10 +30,6 @@ export function Workspace({ initial, onSignOut }) {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    stash("theme", theme);
-  }, [theme]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 3200);
@@ -85,7 +79,7 @@ export function Workspace({ initial, onSignOut }) {
       }}>
         Перейти к содержимому
       </a>
-      <Header page={page} ready={ready} startGuide={startGuide} theme={theme} onTheme={setTheme}
+      <Header page={page} ready={ready} startGuide={startGuide} theme={theme.resolved} onTheme={theme.selectTheme}
         account={account} nav={nav} onProfile={() => setModal({ type: "profile" })} />
       <main id="content" tabIndex={-1}>
         <div className="page-title">
@@ -130,8 +124,8 @@ export function Workspace({ initial, onSignOut }) {
             onSave={saveProfile}
             onGuide={startGuide}
             guiding={guideSteps[guide]?.target === "days"}
-            theme={theme}
-            onTheme={setTheme}
+            theme={theme.preference}
+            onTheme={theme.selectTheme}
           />
         )}
       </main>

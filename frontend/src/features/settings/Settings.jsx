@@ -155,6 +155,7 @@ export function Settings({
               <label>
                 Тема
                 <Select value={theme} aria-label="Тема" onValueChange={onTheme}>
+                  <option value="system">Системная</option>
                   <option value="light">Светлая</option>
                   <option value="dark">Тёмная</option>
                 </Select>
