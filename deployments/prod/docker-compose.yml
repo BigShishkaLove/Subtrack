@@ -5,7 +5,7 @@ services:
     image: ghcr.io/bigshishkalove/subtrack/backend:latest
     container_name: subtrack-prod-backend
     env_file:
-      - ../../.env
+      - ./.env
     environment:
       DB_HOST: db
       DB_PORT: "5432"
