@@ -1,16 +1,17 @@
 package domain
 
 type Account struct {
-	Name       string
-	Login      string
-	Email      string
-	Telegram   string
-	Whatsapp   string
-	NotifyDays int
-	EmailOn    bool
-	TelegramOn bool
-	WhatsappOn bool
-	Onboarded  bool
+	Name           string
+	Login          string
+	Email          string
+	Telegram       string
+	TelegramLinked bool
+	Whatsapp       string
+	NotifyDays     int
+	EmailOn        bool
+	TelegramOn     bool
+	WhatsappOn     bool
+	Onboarded      bool
 }
 
 type Registration struct {
@@ -29,6 +30,13 @@ type AccountUpdate struct {
 	Account
 	CurrentPassword string
 	NewPassword     string
+}
+
+type AccountLock struct {
+	Login       string
+	Email       string
+	HasTelegram bool
+	PassHash    string
 }
 
 // Session — результат входа: пользователь и «сырой» токен для cookie.

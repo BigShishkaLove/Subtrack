@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Subtrack API
   version: 1.0.0
-  description: Учёт подписок в рублях. Даты в формате YYYY-MM-DD. Сессия передаётся в HttpOnly cookie.
+  description: Учёт подписок
 
 servers:
   - url: /api
@@ -32,6 +32,14 @@ paths:
 
   /v1/me:
     $ref: "./docs/v1/account/me.yaml"
+  /v1/me/email:
+    $ref: "./docs/v1/account/email.yaml"
+  /v1/me/email/confirm:
+    $ref: "./docs/v1/account/email-confirm.yaml"
+  /v1/me/email/resend:
+    $ref: "./docs/v1/account/email-resend.yaml"
+  /v1/telegram/link:
+    $ref: "./docs/v1/telegram/link.yaml"
 
   /v1/catalog:
     $ref: "./docs/v1/catalog/list.yaml"

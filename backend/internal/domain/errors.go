@@ -19,6 +19,7 @@ var (
 	ErrTooManyRequests      = errors.New("too many requests")
 	ErrUnavailable          = errors.New("service unavailable")
 	ErrCodeExpired          = errors.New("verification code expired")
+	ErrBotConflict          = errors.New("telegram bot is polled elsewhere")
 )
 
 type FieldError struct {

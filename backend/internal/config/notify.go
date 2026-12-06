@@ -16,7 +16,8 @@ type SMTP struct {
 }
 
 type Telegram struct {
-	BotToken string
+	BotToken    string
+	BotUsername string
 }
 
 type WhatsApp struct {
@@ -42,7 +43,10 @@ func NewNotifyConfig() *Notify {
 			User:     env.String("SMTP_USER", ""),
 			Password: env.String("SMTP_PASSWORD", ""),
 		},
-		Telegram: Telegram{BotToken: env.String("TELEGRAM_BOT_TOKEN", "")},
+		Telegram: Telegram{
+			BotToken:    env.String("TELEGRAM_BOT_TOKEN", ""),
+			BotUsername: env.String("TELEGRAM_BOT_USERNAME", ""),
+		},
 		WhatsApp: WhatsApp{
 			PhoneID:     env.String("WHATSAPP_PHONE_ID", ""),
 			AccessToken: env.String("WHATSAPP_ACCESS_TOKEN", ""),

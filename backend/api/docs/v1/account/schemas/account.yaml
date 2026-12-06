@@ -6,8 +6,8 @@ properties:
     type: string
   email:
     type: string
-  telegram:
-    type: string
+  telegramLinked:
+    type: boolean
   whatsapp:
     type: string
   days:

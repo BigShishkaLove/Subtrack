@@ -3,7 +3,7 @@
   "info": {
     "title": "Subtrack API",
     "version": "1.0.0",
-    "description": "Учёт подписок в рублях. Даты в формате YYYY-MM-DD. Сессия передаётся в HttpOnly cookie."
+    "description": "Учёт подписок"
   },
   "servers": [
     {
@@ -372,6 +372,225 @@
           },
           "422": {
             "$ref": "#/components/responses/422"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        }
+      }
+    },
+    "/v1/me/email": {
+      "post": {
+        "tags": [
+          "Профиль"
+        ],
+        "summary": "Запросить код для смены электронной почты",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/email-change"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Код подтверждения отправлен на новый адрес",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-challenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/me/email/confirm": {
+      "post": {
+        "tags": [
+          "Профиль"
+        ],
+        "summary": "Подтвердить смену почты кодом",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/email-verification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Почта обновлена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/account"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/me/email/resend": {
+      "post": {
+        "tags": [
+          "Профиль"
+        ],
+        "summary": "Повторно отправить код для смены почты",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/resend-code"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Новый код отправлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth-challenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/v1/telegram/link": {
+      "post": {
+        "tags": [
+          "Профиль"
+        ],
+        "summary": "Ссылка для привязки Telegram",
+        "description": "Возвращает одноразовую ссылку на бота. После нажатия Start в Telegram бэкенд (long polling) сохраняет ID чата в профиле и включает напоминания в Telegram. Подключение видно в GET /v1/me.\n",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ссылка создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/telegram-link"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Профиль"
+        ],
+        "summary": "Отвязать Telegram-чат",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Отключено"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
           },
           "500": {
             "$ref": "#/components/responses/500"
@@ -767,8 +986,8 @@
           "email": {
             "type": "string"
           },
-          "telegram": {
-            "type": "string"
+          "telegramLinked": {
+            "type": "boolean"
           },
           "whatsapp": {
             "type": "string"
@@ -845,6 +1064,37 @@
             }
           }
         ]
+      },
+      "email-change": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "telegram-link": {
+        "type": "object",
+        "required": [
+          "url",
+          "expiresIn"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Одноразовая ссылка на бота (https://t.me/<бот>?start=<токен>)",
+            "example": "https://t.me/subtrack_event_bot?start=3f9c0e1a7b2d4c58a6e1f0b9d8c7a6b5e4d3c2b1a09f8e7d6c5b4a39281706f5"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Срок действия ссылки в секундах",
+            "example": 600
+          }
+        }
       },
       "catalog-entry": {
         "type": "object",

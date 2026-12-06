@@ -1,0 +1,36 @@
+post:
+  tags: [Профиль]
+  summary: Ссылка для привязки Telegram
+  description: >
+    Возвращает одноразовую ссылку на бота. После нажатия Start в Telegram бэкенд (long polling)
+    сохраняет ID чата в профиле и включает напоминания в Telegram. Подключение видно в GET /v1/me.
+  security:
+    - session: []
+  responses:
+    "200":
+      description: Ссылка создана
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas/telegram-link.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "429":
+      $ref: "../../common/responses/429.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"
+    "503":
+      $ref: "../../common/responses/503.yaml"
+
+delete:
+  tags: [Профиль]
+  summary: Отвязать Telegram-чат
+  security:
+    - session: []
+  responses:
+    "204":
+      description: Отключено
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"

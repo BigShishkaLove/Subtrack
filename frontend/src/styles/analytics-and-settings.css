@@ -242,6 +242,20 @@
 .channel > label + label {
   margin-top: 10px;
 }
+.channel-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.channel-link small {
+  margin: 0;
+  color: var(--muted);
+}
+.channel-link a.borderbtn {
+  text-decoration: none;
+}
 .channel-title { cursor: pointer; }
 .switch-track {
   flex: none;
@@ -281,4 +295,41 @@
   border: 1px solid var(--border);
   background: var(--paper);
   box-shadow: 0 10px 45px #19244426;
+}
+
+.tg-connect {
+  margin-top: 10px;
+}
+.tg-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 560;
+  color: var(--blue);
+}
+.tg-qr-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.qr-frame {
+  flex: none;
+  padding: 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e1e5ef;
+  line-height: 0;
+}
+.tg-qr-actions {
+  flex: 1;
+  min-width: 170px;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
 }

@@ -1,0 +1,11 @@
+type: object
+required: [url, expiresIn]
+properties:
+  url:
+    type: string
+    description: Одноразовая ссылка на бота (https://t.me/<бот>?start=<токен>)
+    example: https://t.me/subtrack_event_bot?start=3f9c0e1a7b2d4c58a6e1f0b9d8c7a6b5e4d3c2b1a09f8e7d6c5b4a39281706f5
+  expiresIn:
+    type: integer
+    description: Срок действия ссылки в секундах
+    example: 600

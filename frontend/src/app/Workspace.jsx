@@ -122,10 +122,12 @@ export function Workspace({ initial, theme, onSignOut }) {
             account={account}
             channels={channels}
             onSave={saveProfile}
+            onAccount={setAccount}
             onGuide={startGuide}
             guiding={guideSteps[guide]?.target === "days"}
             theme={theme.preference}
             onTheme={theme.selectTheme}
+            onNotice={setNotice}
           />
         )}
       </main>

@@ -1,0 +1,30 @@
+post:
+  tags: [Профиль]
+  summary: Повторно отправить код для смены почты
+  security:
+    - session: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../auth/schemas/resend-code.yaml"
+  responses:
+    "200":
+      description: Новый код отправлен
+      content:
+        application/json:
+          schema:
+            $ref: "../auth/schemas/auth-challenge.yaml"
+    "400":
+      $ref: "../../common/responses/400.yaml"
+    "401":
+      $ref: "../../common/responses/401.yaml"
+    "422":
+      $ref: "../../common/responses/422.yaml"
+    "429":
+      $ref: "../../common/responses/429.yaml"
+    "500":
+      $ref: "../../common/responses/500.yaml"
+    "503":
+      $ref: "../../common/responses/503.yaml"

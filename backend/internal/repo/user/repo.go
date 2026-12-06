@@ -42,6 +42,8 @@ func (r *Repo) Account(ctx context.Context, id int64) (domain.Account, error) {
 	if err != nil {
 		return a, fmt.Errorf("select account: %w", err)
 	}
+	a.TelegramLinked = a.Telegram != ""
+	a.Telegram = ""
 	return a, nil
 }
 
@@ -55,6 +57,72 @@ func (r *Repo) Create(ctx context.Context, reg domain.Registration, passHash, to
 		return 0, fmt.Errorf("insert user: %w", db.MapError(err))
 	}
 	return id, nil
+}
+
+// LockAccount блокирует строку пользователя (FOR UPDATE) и возвращает текущие учётные поля.
+func (r *Repo) LockAccount(ctx context.Context, id int64) (domain.AccountLock, error) {
+	var (
+		res domain.AccountLock
+		tg  string
+	)
+	err := db.Conn(ctx, r.db).QueryRowContext(ctx,
+		"SELECT login,email,telegram,password_hash FROM users WHERE id=$1 FOR UPDATE", id).
+		Scan(&res.Login, &res.Email, &tg, &res.PassHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return res, domain.ErrNotFound
+	}
+	if err != nil {
+		return res, fmt.Errorf("lock user: %w", err)
+	}
+	res.HasTelegram = tg != ""
+	return res, nil
+}
+
+// Update сохраняет профиль без изменения email и telegram. Пустой tokenHash оставляет текущий токен.
+func (r *Repo) Update(ctx context.Context, id int64, a domain.Account, passHash, tokenHash string) error {
+	_, err := db.Conn(ctx, r.db).ExecContext(ctx,
+		`UPDATE users
+		SET name=$1,login=$2,whatsapp=$3,notify_days=$4,
+			email_on=$5,telegram_on=$6,whatsapp_on=$7,onboarded=$8,
+			password_hash=$9,update_at=now(),token=coalesce(nullif($10,''),token)
+		WHERE id=$11`,
+		a.Name, a.Login, a.Whatsapp, a.NotifyDays, a.EmailOn, a.TelegramOn, a.WhatsappOn, a.Onboarded, passHash, tokenHash, id)
+	if err != nil {
+		return fmt.Errorf("update user: %w", db.MapError(err))
+	}
+	return nil
+}
+
+func (r *Repo) UpdateEmail(ctx context.Context, id int64, email string) error {
+	res, err := db.Conn(ctx, r.db).ExecContext(ctx,
+		"UPDATE users SET email=$1,email_verified=true,update_at=now() WHERE id=$2", email, id)
+	if err != nil {
+		return fmt.Errorf("update email: %w", db.MapError(err))
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update email rows: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) UnlinkTelegram(ctx context.Context, id int64) error {
+	res, err := db.Conn(ctx, r.db).ExecContext(ctx,
+		"UPDATE users SET telegram='',telegram_on=false,update_at=now() WHERE id=$1", id)
+	if err != nil {
+		return fmt.Errorf("unlink telegram: %w", db.MapError(err))
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("unlink telegram rows: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 func (r *Repo) LoginExists(ctx context.Context, login string) (bool, error) {
@@ -153,17 +221,33 @@ func (r *Repo) LockCredentials(ctx context.Context, id int64) (string, string, e
 	return login, hash, nil
 }
 
-// Update сохраняет профиль. Пустой tokenHash оставляет текущий токен без изменений.
-func (r *Repo) Update(ctx context.Context, id int64, a domain.Account, passHash, tokenHash string) error {
-	_, err := db.Conn(ctx, r.db).ExecContext(ctx,
-		`UPDATE users
-		SET name=$1,login=$2,email=$3,telegram=$4,whatsapp=$5,notify_days=$6,
-			email_on=$7,telegram_on=$8,whatsapp_on=$9,onboarded=$10,
-			password_hash=$11,update_at=now(),token=coalesce(nullif($12,''),token)
-		WHERE id=$13`,
-		a.Name, a.Login, a.Email, a.Telegram, a.Whatsapp, a.NotifyDays, a.EmailOn, a.TelegramOn, a.WhatsappOn, a.Onboarded, passHash, tokenHash, id)
+// LinkTelegram сохраняет ID чата и включает напоминания в Telegram.
+func (r *Repo) LinkTelegram(ctx context.Context, id int64, chatID string) error {
+	res, err := db.Conn(ctx, r.db).ExecContext(ctx,
+		"UPDATE users SET telegram=$1,telegram_on=true,update_at=now() WHERE id=$2", chatID, id)
 	if err != nil {
-		return fmt.Errorf("update user: %w", db.MapError(err))
+		return fmt.Errorf("link telegram: %w", db.MapError(err))
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("link telegram rows: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
 	}
 	return nil
+}
+
+// DisableTelegram выключает напоминания у всех, кто привязал этот чат, и возвращает их число.
+func (r *Repo) DisableTelegram(ctx context.Context, chatID string) (int64, error) {
+	res, err := db.Conn(ctx, r.db).ExecContext(ctx,
+		"UPDATE users SET telegram_on=false,update_at=now() WHERE telegram=$1 AND telegram_on", chatID)
+	if err != nil {
+		return 0, fmt.Errorf("disable telegram: %w", db.MapError(err))
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("disable telegram rows: %w", err)
+	}
+	return n, nil
 }

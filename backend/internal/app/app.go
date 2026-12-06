@@ -31,6 +31,7 @@ import (
 	chargesvc "subtrack/internal/services/charge"
 	remindersvc "subtrack/internal/services/reminder"
 	subscriptionsvc "subtrack/internal/services/subscription"
+	telegramlinksvc "subtrack/internal/services/telegramlink"
 )
 
 const (
@@ -46,6 +47,7 @@ type App struct {
 	cache     *cache.Redis
 	srv       *http.Server
 	reminders *remindersvc.Service
+	telegram  *telegramlinksvc.Service
 }
 
 func New(ctx context.Context, conf *config.Config) (*App, error) {
@@ -67,7 +69,8 @@ func New(ctx context.Context, conf *config.Config) (*App, error) {
 		_ = redisClient.Close()
 		return nil, fmt.Errorf("init auth service: %w", err)
 	}
-	accountSvc := accountsvc.NewService(userRepo, txManager)
+	accountSvc := accountsvc.NewService(userRepo, txManager, redisClient, redisClient, notifiers.Email)
+	telegramSvc := telegramlinksvc.NewService(userRepo, redisClient, redisClient, notifiers.Telegram)
 	subscriptionSvc := subscriptionsvc.NewService(subscriptionrepo.NewRepo(sqlDB))
 	catalogSvc := catalogsvc.NewService(catalogrepo.NewRepo(sqlDB), redisClient)
 	chargeSvc := chargesvc.NewService(chargerepo.NewRepo(sqlDB), txManager)
@@ -87,6 +90,7 @@ func New(ctx context.Context, conf *config.Config) (*App, error) {
 			Health:        v1handlers.NewHealthHandler(notifiers),
 			Auth:          v1handlers.NewAuthHandler(authSvc, accountSvc, cookie),
 			Account:       v1handlers.NewAccountHandler(accountSvc, cookie),
+			Telegram:      v1handlers.NewTelegramHandler(telegramSvc),
 			Catalog:       v1handlers.NewCatalogHandler(catalogSvc),
 			Subscriptions: v1handlers.NewSubscriptionHandler(subscriptionSvc),
 			Charges:       v1handlers.NewChargeHandler(chargeSvc),
@@ -104,6 +108,7 @@ func New(ctx context.Context, conf *config.Config) (*App, error) {
 		db:        dbClient,
 		cache:     redisClient,
 		reminders: reminderSvc,
+		telegram:  telegramSvc,
 		srv: &http.Server{
 			Addr:              conf.App.HTTPAddr,
 			Handler:           router,
@@ -120,11 +125,13 @@ func (a *App) Run(ctx context.Context) error {
 	defer stopWorker()
 
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		a.reminders.Run(workerCtx)
-	}()
+	for _, run := range []func(context.Context){a.reminders.Run, a.telegram.Run} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			run(workerCtx)
+		}()
+	}
 	defer wg.Wait()
 
 	errCh := make(chan error, 1)
