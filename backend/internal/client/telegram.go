@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	telegramAPI         = "https://api.telegram.org"
 	pollTimeoutSec      = 30
 	telegramHTTPTimeout = (pollTimeoutSec + 10) * time.Second
 )
@@ -33,7 +32,7 @@ type Telegram struct {
 func NewTelegram(cfg config.Telegram) *Telegram {
 	return &Telegram{
 		cfg:      cfg,
-		baseURL:  telegramAPI,
+		baseURL:  strings.TrimRight(cfg.APIBaseURL, "/"),
 		http:     &http.Client{Timeout: telegramHTTPTimeout},
 		username: strings.TrimPrefix(cfg.BotUsername, "@"),
 	}
