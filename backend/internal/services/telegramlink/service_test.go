@@ -68,7 +68,7 @@ func (u *fakeUsers) LinkTelegram(_ context.Context, id int64, chatID string) err
 
 func (u *fakeUsers) DisableTelegram(context.Context, string) (int64, error) { return u.disabled, nil }
 
-func (u *fakeUsers) UnlinkTelegram(context.Context, int64) error { return nil }
+func (*fakeUsers) UnlinkTelegram(context.Context, int64) error { return nil }
 
 type sent struct {
 	chat int64
