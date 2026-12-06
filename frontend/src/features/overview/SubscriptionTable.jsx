@@ -60,8 +60,8 @@ export function SubscriptionTable({ subs, catalog, onEdit, onAdd }) {
           </button>
         </div>
       </div>
-      {filters && (
-        <div className="filterbar">
+      <div className={filters ? "filterbar" : "filterbar filterbar-closed"}>
+        {filters && (
           <Select
             aria-label="Категория"
             value={category}
@@ -74,19 +74,19 @@ export function SubscriptionTable({ subs, catalog, onEdit, onAdd }) {
               <option key={c}>{c}</option>
             ))}
           </Select>
-          <Select
-            aria-label="Сортировка"
-            value={sort}
-            onValueChange={changeSort}
-          >
-            <option value="added">По добавлению</option>
-            {columns.flatMap((c) => ["asc", "desc"].map((direction) => (
-              <option key={c.key + direction} value={c.key + "-" + direction}>{c[direction]}</option>
-            )))}
-            <option value="monthly">По расходам в месяц ↓</option>
-          </Select>
-        </div>
-      )}
+        )}
+        <Select
+          aria-label="Сортировка"
+          value={sort}
+          onValueChange={changeSort}
+        >
+          <option value="added">По добавлению</option>
+          {columns.flatMap((c) => ["asc", "desc"].map((direction) => (
+            <option key={c.key + direction} value={c.key + "-" + direction}>{c[direction]}</option>
+          )))}
+          <option value="monthly">По расходам в месяц ↓</option>
+        </Select>
+      </div>
       <div className={reservedRows ? "table-scroll stable-rows" : "table-scroll"}>
         <table>
           <thead>
@@ -109,24 +109,28 @@ export function SubscriptionTable({ subs, catalog, onEdit, onAdd }) {
           </thead>
           <tbody>
             {pageRows.map((s) => (
-              <tr key={s.id}>
-                <td>
+              <tr className="subscription-row" key={s.id}>
+                <td className="subscription-name">
                   <div className="service-cell">
                     <Logo item={s} catalog={catalog} />
                     <b title={s.name}>{s.name}</b>
                   </div>
                 </td>
-                <td>
+                <td className="subscription-category">
                   <span className={"chip c" + categories.indexOf(s.category)}>
                     {s.category}
                   </span>
                 </td>
-                <td>
+                <td className="subscription-cost">
+                  <span className="mobile-field-label">Стоимость</span>
                   <b>{money(s.amount)}</b>
                   <small>{period(s.months)}</small>
                 </td>
-                <td>{dateText(nextDue(s), true)}</td>
-                <td>
+                <td className="subscription-date">
+                  <span className="mobile-field-label">Следующее списание</span>
+                  {dateText(nextDue(s), true)}
+                </td>
+                <td className="subscription-edit">
                   <button
                     className="iconbtn"
                     aria-label={"Изменить " + s.name}

@@ -18,6 +18,7 @@
 }
 .year-chart i {
   display: block;
+  height: max(1px, calc(var(--share) * 94px));
   width: 60%;
   max-width: 48px;
   border-radius: 4px 4px 0 0;
@@ -37,4 +38,38 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
   font-size: 0.86rem;
+}
+
+@media (max-width: 720px) {
+  .year-chart {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 8px 10px;
+    overflow: visible;
+  }
+  .year-chart > div {
+    grid-column: 1 / -1;
+    grid-template-columns: 2rem minmax(0, 1fr) 7rem;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-width: 0;
+  }
+  .year-chart small { grid-area: 1 / 1; justify-self: start; }
+  .year-chart i {
+    grid-area: 1 / 2;
+    justify-self: start;
+    width: calc(var(--share) * 100%);
+    max-width: none;
+    height: 7px;
+    border-radius: 4px;
+  }
+  .year-chart span {
+    grid-area: 1 / 3;
+    justify-self: end;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .year-chart small, .year-chart span { font-size: .79rem; }
+  .year-total { flex-wrap: wrap; gap: 4px 12px; }
 }
