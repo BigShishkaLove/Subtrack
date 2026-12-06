@@ -201,6 +201,7 @@
   }
 }
 
+.analysis-summary { grid-template-columns: minmax(0, 1fr); }
 .rank-info b { min-width: 0; overflow-wrap: anywhere; }
 .filterbar-closed, .mobile-field-label { display: none; }
 
@@ -247,7 +248,6 @@
   }
   .table-scroll .page-spacer, .table-scroll .page-spacer td { display: block; }
   .table-scroll .no-matches { padding-top: 16px; }
-  .analysis-summary { grid-template-columns: minmax(0, 1fr); }
   .analysis-grid .panel { min-width: 0; }
   .analysis-grid .panel-head { flex-wrap: wrap; }
   .analysis-grid .category-panel { gap: 8px 18px; }
