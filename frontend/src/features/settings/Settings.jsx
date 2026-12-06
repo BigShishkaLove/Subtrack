@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Bell, BookOpen, Mail, MessageCircle, Send, UserRound } from "lucide-react";
+import { Bell, BookOpen, Mail, Send, UserRound } from "lucide-react";
 import { api, hosted } from "../../services/api.js";
 import Select from "../../ui/Select.jsx";
 import { Modal } from "../../ui/Modal.jsx";
@@ -292,39 +292,6 @@ export function Settings({
                 )}
               </div>
 
-              <div className="channel">
-                <label className="channel-title">
-                  <MessageCircle size={18} />
-                  <b>WhatsApp</b>
-                  <input
-                      type="checkbox"
-                      className="switch-input sr"
-                      role="switch"
-                      checked={s.whatsappOn}
-                      onChange={(e) => set("whatsappOn", e.target.checked)}
-                  />
-                  <span aria-hidden="true" className="switch-track" />
-                </label>
-                {s.whatsappOn && (
-                    <label>
-                      <span className="sr">Номер с кодом страны</span>
-                      <SettingsInput
-                          name="whatsapp"
-                          warningField={warningField}
-                          aria-label="Номер с кодом страны"
-                          placeholder="Номер с кодом страны"
-                          type="text"
-                          pattern="[+]?[0-9]{7,15}"
-                          value={s.whatsapp}
-                          required
-                          onChange={(e) => set("whatsapp", e.target.value)}
-                      />
-                      {!channels?.whatsapp && (
-                          <small>Для отправки подключите канал в конфигурации сервера.</small>
-                      )}
-                    </label>
-                )}
-              </div>
             </div>
             {actionSection === "reminders" && saveAction}
           </section>

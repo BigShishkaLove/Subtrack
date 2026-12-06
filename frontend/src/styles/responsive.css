@@ -70,6 +70,8 @@
   .navitem { padding: 0 4px; min-height: 38px; font-size: 0.875rem; gap: 6px; }
   .settings.form { grid-template-columns: minmax(0, 1fr); }
   .analysis-grid { grid-template-columns: minmax(0, 1fr); }
+  .rank-info { flex-wrap: wrap; }
+  .rank-info strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 720px) {
   main { padding-block: 23px 30px; }
@@ -197,4 +199,58 @@
   .panel-head {
     flex-wrap: wrap;
   }
+}
+
+.rank-info b { min-width: 0; overflow-wrap: anywhere; }
+.filterbar-closed, .mobile-field-label { display: none; }
+
+@media (max-width: 720px) {
+  .table-head { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .table-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .table-actions .searchbox input { width: 100%; }
+  .table-actions .borderbtn, .table-actions .searchbox { min-height: 42px; }
+  .filterbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    padding: 0 13px 12px;
+  }
+  .filterbar .select { min-height: 42px; }
+  .table-panel .table-scroll { overflow: visible; --row-height: 9.5rem; }
+  .table-scroll table, .table-scroll tbody { display: block; min-width: 0; }
+  .table-scroll thead { display: none; }
+  .table-scroll .subscription-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: "name name edit" "category category category" "cost date date";
+    align-content: center;
+    align-items: start;
+    gap: 4px 10px;
+    height: auto;
+    min-height: var(--row-height);
+    padding: 8px 13px;
+    border-top: 1px solid var(--border);
+  }
+  .table-panel .subscription-row td { min-width: 0; padding: 0; border: 0; white-space: normal; }
+  .subscription-name { grid-area: name; align-self: center; }
+  .subscription-category { grid-area: category; }
+  .subscription-edit { grid-area: edit; }
+  .subscription-cost { grid-area: cost; }
+  .subscription-date { grid-area: date; }
+  .subscription-edit .iconbtn, .pagination .iconbtn { width: 44px; height: 44px; }
+  .table-panel .service-cell b { white-space: nowrap; }
+  .subscription-cost, .subscription-date { overflow-wrap: anywhere; }
+  .mobile-field-label {
+    display: block;
+    margin: 4px 0 2px;
+    font-size: .73rem;
+    color: var(--muted);
+  }
+  .table-scroll .page-spacer, .table-scroll .page-spacer td { display: block; }
+  .table-scroll .no-matches { padding-top: 16px; }
+  .analysis-summary { grid-template-columns: minmax(0, 1fr); }
+  .analysis-grid .panel { min-width: 0; }
+  .analysis-grid .panel-head { flex-wrap: wrap; }
+  .analysis-grid .category-panel { gap: 8px 18px; }
+  .category-panel .cat-list { flex: 1 1 16rem; }
+  .donut b { max-width: 95%; overflow-wrap: anywhere; text-align: center; }
 }

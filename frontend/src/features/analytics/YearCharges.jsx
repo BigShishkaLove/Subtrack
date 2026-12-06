@@ -24,6 +24,7 @@ export function YearCharges({ subs, account }) {
       stale = true;
     };
   }, [account, subs, year]);
+  const peak = amounts ? Math.max(1, ...amounts) : 1;
   return (
     <section className="panel">
       <div className="panel-head">
@@ -64,12 +65,7 @@ export function YearCharges({ subs, account }) {
             {amounts.map((v, i) => (
               <div key={i}>
                 <span>{money(v)}</span>
-                <i
-                  style={{
-                    height:
-                      Math.max(1, (v / Math.max(1, ...amounts)) * 94) + "px",
-                  }}
-                />
+                <i style={{ "--share": v / peak }} aria-hidden="true" />
                 <small>
                   {new Date(year, i, 1)
                     .toLocaleString("ru-RU", { month: "short" })
