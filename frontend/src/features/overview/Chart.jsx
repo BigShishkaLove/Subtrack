@@ -47,32 +47,34 @@ export function Chart({ subs }) {
           ))}
         </div>
         <div className="canvas">
-          <div className="grid-lines">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <i key={i} />
-            ))}
-          </div>
-          <div className="bars">
-            {months.map((m, i) => (
-              <div className="bar-col" key={i}>
-                <div
-                  className={"bar " + (i === months.length - 1 ? "last" : "")}
-                  role="img"
-                  tabIndex={0}
-                  aria-label={m.label + " " + money(m.val)}
-                  style={{ height: Math.max(1, (m.val / top) * 100) + "%" }}
-                >
-                  <span className="chart-tip" aria-hidden="true">{money(m.val)}</span>
+          <div className="chart-series" data-months={months.length}>
+            <div className="grid-lines">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <i key={i} />
+              ))}
+            </div>
+            <div className="bars">
+              {months.map((m, i) => (
+                <div className="bar-col" key={i}>
+                  <div
+                    className={"bar " + (i === months.length - 1 ? "last" : "")}
+                    role="img"
+                    tabIndex={0}
+                    aria-label={m.label + " " + money(m.val)}
+                    style={{ height: Math.max(1, (m.val / top) * 100) + "%" }}
+                  >
+                    <span className="chart-tip" aria-hidden="true">{money(m.val)}</span>
+                  </div>
+                  <span
+                    className={
+                      "x-label " + (i === months.length - 1 ? "current" : "")
+                    }
+                  >
+                    {m.label}
+                  </span>
                 </div>
-                <span
-                  className={
-                    "x-label " + (i === months.length - 1 ? "current" : "")
-                  }
-                >
-                  {m.label}
-                </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>

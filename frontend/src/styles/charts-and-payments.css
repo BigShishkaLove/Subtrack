@@ -13,10 +13,10 @@
   display: inline-block;
 }
 .plot {
-  height: 150px;
+  --plot-height: 150px;
+  align-items: flex-start;
   display: flex;
   gap: 10px;
-  margin-bottom: 24px;
 }
 .axis,
 .grid-lines {
@@ -25,6 +25,7 @@
   justify-content: space-between;
 }
 .axis {
+  height: calc(var(--plot-height) + 14px);
   width: 50px;
   flex-shrink: 0;
   position: relative;
@@ -35,9 +36,26 @@
   font-variant-numeric: tabular-nums;
 }
 .canvas {
-  position: relative;
+  container: expense-plot / inline-size;
   flex: 1;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* Keep room for the tooltip above the highest bar. */
+  margin-top: -1.75rem;
+  padding-top: 1.75rem;
+}
+.chart-series {
+  position: relative;
+  height: var(--plot-height);
+  margin-bottom: 24px;
+}
+/* Switch to a scrollable series only when ticks would crowd. */
+@container expense-plot (max-width: 24rem) {
+  .chart-series[data-months="12"] { min-width: 28rem; margin-bottom: 36px; }
+}
+@container expense-plot (max-width: 12rem) {
+  .chart-series[data-months="6"] { min-width: 14.5rem; margin-bottom: 36px; }
 }
 .grid-lines {
   position: absolute;
@@ -101,6 +119,8 @@
   border-radius: 5px;
   z-index: 2;
 }
+.bar-col:first-child .chart-tip { left: 0; transform: none; }
+.bar-col:last-child .chart-tip { left: auto; right: 0; transform: none; }
 .x-label {
   position: absolute;
   top: calc(100% + 9px);

@@ -1,3 +1,4 @@
+.annual-charges { container: annual-charges / inline-size; }
 .year-note {
   font-size: 0.83rem;
   margin: 10px 0 20px;
@@ -40,7 +41,7 @@
   font-size: 0.86rem;
 }
 
-@media (max-width: 720px) {
+@container annual-charges (max-width: 40rem) {
   .year-chart {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content;
