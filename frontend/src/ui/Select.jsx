@@ -24,7 +24,10 @@ export default function Select({ children, value, onValueChange, "aria-label": l
       const width = Math.min(rect.width, document.documentElement.clientWidth - 16);
       // Measure the wrapped options at the width they will actually use.
       menu.current.style.width = width + "px";
-      const below = window.innerHeight - rect.bottom - 12;
+      const nav = document.querySelector(".page-nav");
+      const fixedNav = nav && !trigger.current.closest("dialog") && getComputedStyle(nav).position === "fixed";
+      const bottomEdge = fixedNav ? nav.getBoundingClientRect().top : window.innerHeight;
+      const below = bottomEdge - rect.bottom - 12;
       const above = rect.top - 12;
       const flip = below < Math.min(menu.current.scrollHeight, 280) && above > below;
       setPosition({

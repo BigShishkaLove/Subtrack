@@ -26,7 +26,7 @@ export function YearCharges({ subs, account }) {
   }, [account, subs, year]);
   const peak = amounts ? Math.max(1, ...amounts) : 1;
   return (
-    <section className="panel">
+    <section className="panel annual-charges">
       <div className="panel-head">
         <h2>Списания по месяцам</h2>
         <Select
