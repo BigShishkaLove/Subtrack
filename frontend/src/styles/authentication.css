@@ -2,6 +2,7 @@
   display: grid;
   min-height: 100vh;
   min-height: 100svh;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: clamp(20px, 5vw, 56px) 16px;
   background: radial-gradient(ellipse at 50% 20%, var(--tint), transparent 68%), var(--bg);
@@ -38,6 +39,7 @@
   background: var(--tint);
 }
 .otp-group {
+  min-inline-size: 0;
   border: 0;
   margin: 0;
   padding: 0;
@@ -45,7 +47,7 @@
 .otp-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  gap: clamp(4px, 1.5vw, 8px);
 }
 .form input.otp-box {
   height: 52px;
@@ -88,7 +90,7 @@
 .auth-brand { margin-bottom: 28px; }
 .auth-card h1 { font-size: clamp(1.6rem, 5vw, 2rem); }
 .auth-card p { margin: 8px 0 22px; }
-.auth-card .form { display: grid; gap: 14px; }
+.auth-card .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .auth-card .form label { display: grid; gap: 6px; }
 .auth-card input { width: 100%; min-height: 44px; }
 .auth-card .primarybtn { min-height: 44px; justify-content: center; }
@@ -97,3 +99,22 @@
 .auth-password button { position: absolute; inset: 0 2px 0 auto; margin-block: auto; width: 40px; height: 40px; }
 .auth-card .err { margin: 0; }
 .auth-card .center { justify-self: center; }
+
+@media (max-width: 420px) {
+  .verify-banner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+  }
+  .verify-banner b { white-space: normal; overflow-wrap: anywhere; }
+  .verify-banner .textbtn { grid-column: 2; justify-self: start; }
+  .auth-card:has(.otp-group) { padding: clamp(12px, 4vw, 22px); }
+  .auth-card:has(.otp-group) h1, .modal:has(.otp-group) h2 { overflow-wrap: anywhere; }
+}
+@media (max-height: 480px) {
+  .auth-page:has(.otp-group) { padding-block: 8px; }
+  .auth-card:has(.otp-group) { padding-block: 12px; }
+  .auth-card:has(.otp-group) .auth-brand { margin-bottom: 8px; }
+  .verify-banner { margin-bottom: 8px; }
+  .form:has(.otp-group) { gap: 8px; }
+}
